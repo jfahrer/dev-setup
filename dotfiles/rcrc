@@ -1,4 +1,18 @@
+# rcm configuration. rcm sources this file with /bin/sh.
 EXCLUDES="README.md"
-DOTFILES_DIRS="~/.dev-setup/dotfiles"
+DOTFILES_DIRS="${DEV_SETUP_DIR:-$HOME/.dev-setup}/dotfiles"
 UNDOTTED=bin
 SYMLINK_DIRS="nvim rex"
+
+# Platform tags select tag-<name>/ directories in addition to the shared files.
+case "$(uname -s)" in
+Darwin) TAGS="macos" ;;
+Linux) TAGS="linux" ;;
+*) TAGS="" ;;
+esac
+
+# Machine-local additions, such as TAGS="$TAGS sandbox" inside a sandbox.
+# The file is not part of the repository.
+if [ -r "$HOME/.rcrc.local" ]; then
+  . "$HOME/.rcrc.local"
+fi
