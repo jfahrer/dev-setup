@@ -9,5 +9,11 @@ g() {
   fi
 }
 
-# Complete g like git
-__git_complete g __git_main
+# Complete g like git. bash-completion on Linux loads git's completion lazily,
+# so load it explicitly when __git_complete is not defined yet.
+if ! declare -F __git_complete >/dev/null && [ -r /usr/share/bash-completion/completions/git ]; then
+  . /usr/share/bash-completion/completions/git
+fi
+if declare -F __git_complete >/dev/null; then
+  __git_complete g __git_main
+fi

@@ -1,0 +1,60 @@
+# Bash configuration. Login shells reach this file through ~/.bash_profile;
+# interactive non-login shells (most Linux terminals) read it directly.
+
+_source_if_exists() {
+  if [ -f "$1" ]; then
+    . "$1"
+  fi
+}
+
+_source_if_exists ~/.bash_env
+
+# Everything below is for interactive shells only.
+case $- in
+*i*) ;;
+*) return ;;
+esac
+
+# Ghostty shell integration for Bash. This should be at the top of your bashrc!
+if [ -n "${GHOSTTY_RESOURCES_DIR}" ]; then
+  builtin source "${GHOSTTY_RESOURCES_DIR}/shell-integration/bash/ghostty.bash"
+fi
+
+_source_if_exists ~/.aliases
+_source_if_exists ~/.aliases_local
+_source_if_exists ~/.fzf.bash
+
+# bash-completion: Homebrew's on macOS, the distribution's on Linux. Skip it
+# when /etc/profile or /etc/bash.bashrc has loaded it already.
+if [ -z "${BASH_COMPLETION_VERSINFO:-}" ]; then
+  if [ -n "${HOMEBREW_PREFIX:-}" ] && [ -r "$HOMEBREW_PREFIX/etc/bash_completion" ]; then
+    . "$HOMEBREW_PREFIX/etc/bash_completion"
+  elif [ -r /usr/share/bash-completion/bash_completion ]; then
+    . /usr/share/bash-completion/bash_completion
+  fi
+fi
+
+_source_if_exists ~/.bash_it_profile
+_source_if_exists ~/.custom_functions
+_source_if_exists ~/.docker_helpers
+_source_if_exists ~/.config/op/plugins.sh
+_source_if_exists ~/.iterm2_shell_integration.bash
+_source_if_exists ~/.coursier.bash
+
+# Activate mise after Bash-it: Bash-it's preexec support rewrites
+# PROMPT_COMMAND and would drop mise's hook. Until this point, mise tools
+# (fzf, for example) resolve through the shims.
+#
+# mise keeps the PATH it sees at activation behind its tool directories, and
+# entries added afterwards in front of them. Take ./bin and ~/bin out while it
+# activates so project binstubs keep precedence over mise-managed tools.
+__dev_setup_path_remove ./bin "$HOME/bin"
+_source_if_exists ~/.mise.bash
+__dev_setup_path_prepend "$HOME/bin" ./bin
+export PATH
+
+# Add binding to transpose chars - needs to happen after loading fzf.bash
+bind '"\C-t": transpose-chars'
+
+# Project-specific env vars go in a project's mise.local.toml ([env]),
+# which mise applies on cd once the file is trusted (see README).
