@@ -12,6 +12,8 @@ tmp/**/*
 .run_with_compose
 .bash_history
 .bash_env.local
+mise.local.toml
+.mise.local.toml
 .ignore/
 
 **/.claude/settings.local.json

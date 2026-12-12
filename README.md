@@ -179,6 +179,23 @@ contain a checkout, or restart the Mac.
 - `LEGACY_DOTFILES_DIR` changes the checkout `script/migrate-dotfiles` migrates
   from (default `~/.dotfiles`).
 
+## Project environment variables
+
+Put project-specific variables in a `mise.local.toml` at the project root
+(ignored globally by `dotfiles/gitignore`):
+
+```toml
+[env]
+DATABASE_URL = "postgres://localhost/myapp_dev"
+```
+
+mise refuses the file until you run `mise trust` in the project, then sets the
+variables whenever a shell enters the project directory and unsets them on
+leaving. The file is untracked, so each Git worktree needs its own copy (and
+its own `mise trust`). This replaces the old `.bash_env.local` files that
+were sourced in tmux sessions. Machine-wide variables still belong in
+`~/.bash_env.local` or `~/.bash_profile.local`.
+
 ## Cheat sheets
 
 Key bindings are documented in [dotfiles/README.md](dotfiles/README.md).

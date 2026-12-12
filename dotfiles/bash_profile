@@ -23,13 +23,6 @@ export HISTIGNORE="h:history"
 export LANG=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
 
-# For some projects it is useful to keep a seperate bash history file
-# So if one exists in the local directory, we use it
-PROJECT_HIST_FILE=$(pwd)/.bash_history
-if [ -f $PROJECT_HIST_FILE ] && [ -n "$TMUX" ]; then
-  export HISTFILE=$PROJECT_HIST_FILE
-fi
-
 _source_if_exists ~/.bash_env.local
 _source_if_exists ~/.bashrc
 _source_if_exists ~/.aliases
@@ -53,11 +46,8 @@ bind '"\C-t": transpose-chars'
 # Source local overwrites
 _source_if_exists ~/.bash_profile.local
 
-# For some projects it can be helpful to set env vars.
-# This behavior is restricted to TMUX sessions
-if [ -n "$TMUX" ]; then
-  _source_if_exists .bash_env.local
-fi
+# Project-specific env vars go in a project's mise.local.toml ([env]),
+# which mise applies on cd once the file is trusted (see README).
 
 # Setting up CD path to include my workspace.
 # This happens after including local env files
@@ -71,7 +61,7 @@ _source_if_exists ~/.mise.bash
 ## We first remove ./bin and $HOME/bin from PATH since 
 ## /etc/profile might eval `/usr/libexec/path_helper -s` and 
 ## effectively move my home dirs to the bottom of the list
-## when starting a new tmux session.
+## when starting a nested login shell.
 ## This currently relies on the fact that neither directory
 ## will be at the very end of the list
 case ":$PATH:" in
