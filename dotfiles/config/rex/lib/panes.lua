@@ -273,9 +273,22 @@ local function find_runner(w)
 	end
 end
 
--- Open the runner below everything in the tab, in the focused pane's directory.
-local function open_runner(view, w, root, ctx)
-	local cur = focused_block(ctx)
+-- The window (tab) that holds block id.
+local function window_of(view, id)
+	for _, w in ipairs(view and view.windows or {}) do
+		for _, layer in ipairs(w.layers or {}) do
+			for _, b in ipairs(layer.blocks or {}) do
+				if b.block_id == id then
+					return w
+				end
+			end
+		end
+	end
+end
+
+-- Open the runner below everything in the tab, in the directory of pane cur.
+-- With focus false, cur keeps the focus.
+local function open_runner(view, w, root, cur, focus)
 	local block = { flavor = "com.superlogical.terminal.shell", label = RUNNER_LABEL }
 	local cwd = pane_cwd(cur)
 	if cwd then
@@ -288,13 +301,15 @@ local function open_runner(view, w, root, ctx)
 		direction = "vertical",
 		side = "after",
 		ratio = ratio,
-		focus = true,
+		focus = focus,
 		layout = { block = block },
 	})
 	if not res then
 		error(err, 0)
 	end
-	came_from[w.window_id] = cur
+	if focus then
+		came_from[w.window_id] = cur
+	end
 	local runner = res.block_ids and res.block_ids[1]
 	if runner then
 		reassert_ratio(view.session_id, "vertical", first_leaf(root), runner, ratio)
@@ -316,8 +331,29 @@ function M.runner_open(ctx)
 			rex.session.focus_block({ block_id = runner })
 		end
 	else
-		open_runner(view, w, root, ctx)
+		open_runner(view, w, root, focused_block(ctx), true)
 	end
+end
+
+-- Type command into the runner of the tab that holds ctx.block_id (the pane the
+-- action was run for, e.g. `rex do -b "$REX_BLOCK" runner_run`), opening the runner
+-- without taking the focus if the tab has none. Used by vim-test in nvim.
+function M.runner_run(ctx, command)
+	local view = rex.session.view({})
+	local from = ctx and ctx.block_id or focused_block(ctx)
+	local w = window_of(view, from) or active_window(view)
+	local runner, root = find_runner(w)
+	if not root then
+		error("runner_run: no tiled layout in this tab", 0)
+	end
+	if not runner then
+		runner = open_runner(view, w, root, from, false)
+	end
+	if not runner then
+		error("runner_run: could not open the runner", 0)
+	end
+	rex.block.call("com.superlogical.terminal", "write", { block_id = runner, data = command .. "\r" })
+	return runner
 end
 
 -- cmd+': focus the runner zoomed to fill the tab (opening it if needed). In the
@@ -344,7 +380,7 @@ function M.runner_toggle(ctx)
 	end
 
 	if not runner then
-		runner = open_runner(view, w, root, ctx)
+		runner = open_runner(view, w, root, focused_block(ctx), true)
 	elseif w.focused_block_id ~= runner then
 		came_from[w.window_id] = w.focused_block_id
 	end

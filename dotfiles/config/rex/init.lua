@@ -106,6 +106,17 @@ rex.bind("cmd+shift+o", "pane_rotate")
 
 rex.bind("cmd+'", "runner_toggle")
 
+-- Type a command into this tab's runner without leaving the current pane (vim-test in
+-- nvim runs `rex do -b "$REX_BLOCK" runner_run --args '{"command": ...}'`).
+rex.action({
+	name = "runner_run",
+	title = "Run in Runner",
+	args = { command = "string" },
+	run = function(ctx, args)
+		return { runner = panes.runner_run(ctx, args.command) }
+	end,
+})
+
 -- Focus, move, resize (~/.tmux.conf:112-124 smart-splits, no prefix). When nvim is the
 -- focused program, ctrl/alt+h/j/k/l go to nvim, and smart-splits.nvim hands them back
 -- at the edge of nvim's own windows through the pane_focus / pane_resize_border

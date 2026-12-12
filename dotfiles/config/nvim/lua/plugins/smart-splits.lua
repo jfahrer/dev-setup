@@ -2,8 +2,8 @@ return {
   "mrjones2014/smart-splits.nvim",
   lazy = false,
   init = function()
-    -- Inside Rex (and not in tmux running in Rex), use lua/smart-splits/mux/rex.lua.
-    if vim.env.REX_BLOCK and not vim.env.TMUX then
+    -- Inside Rex, use lua/smart-splits/mux/rex.lua.
+    if vim.env.REX_BLOCK then
       vim.g.smart_splits_multiplexer_integration = "rex"
     end
   end,
@@ -53,7 +53,7 @@ return {
     require("smart-splits").setup({
       ignored_filetypes = { "nofile", "quickfix", "qf", "prompt" },
       ignored_buftypes = { "nofile" },
-      -- Like tmux's @smart-splits_no_wrap: stop at the outer edge in Rex.
+      -- Stop at the outer edge in Rex instead of wrapping around.
       at_edge = vim.g.smart_splits_multiplexer_integration == "rex" and "stop" or nil,
     })
   end,
