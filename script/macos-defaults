@@ -1,0 +1,151 @@
+#!/bin/bash
+
+set -euo pipefail
+
+progress() {
+  printf '\n==> %s\n' "$*"
+}
+
+read_plist_value() {
+  local key_path="$1"
+  defaults export com.apple.symbolichotkeys - 2>/dev/null |
+    plutil -extract "$key_path" raw -o - - 2>/dev/null
+}
+
+configure_symbolic_hotkeys() {
+  local plist
+  plist="$(mktemp "${TMPDIR:-/tmp}/dev-mac-symbolichotkeys.XXXXXX")"
+  defaults export com.apple.symbolichotkeys "$plist"
+
+  plutil -replace 'AppleSymbolicHotKeys.64.enabled' -bool true "$plist"
+  plutil -replace 'AppleSymbolicHotKeys.64.value.type' -string standard "$plist"
+  plutil -replace 'AppleSymbolicHotKeys.64.value.parameters' \
+    -json '[32,49,786432]' "$plist"
+  plutil -replace 'AppleSymbolicHotKeys.32.enabled' -bool false "$plist"
+  plutil -replace 'AppleSymbolicHotKeys.33.enabled' -bool false "$plist"
+
+  defaults import com.apple.symbolichotkeys "$plist"
+  rm -f "$plist"
+}
+
+verify_user_default() {
+  local domain="$1" key="$2" expected="$3" actual
+  if ! actual="$(defaults read "$domain" "$key" 2>/dev/null)"; then
+    printf 'warning: %s %s is unavailable on this macOS release; skipped.\n' "$domain" "$key" >&2
+    return 0
+  fi
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'error: %s %s expected %s, got %s.\n' "$domain" "$key" "$expected" "$actual" >&2
+    return 1
+  fi
+}
+
+dock_has_persistent_app() {
+  local label="$1"
+  dockutil --list 2>/dev/null |
+    awk -F '\t' -v label="$label" '$1 == label && $3 == "persistentApps" { found = 1 } END { exit !found }'
+}
+
+configure_internal_caps_lock() {
+  local device vendor_id product_id preference_key key_path current_mapping mapping attempt
+  device="$(hidutil list --ndjson --matching keyboard 2>/dev/null |
+    grep -m 1 '"Built-In":true' || true)"
+  if [[ -z "$device" ]]; then
+    printf '%s\n' "No internal keyboard detected; Caps Lock mapping is not applicable."
+    return 0
+  fi
+
+  # Apple Silicon built-in keyboards may omit these fields. System Settings
+  # addresses those keyboards with the 0-0 device identifier.
+  vendor_id="$(printf '%s\n' "$device" | plutil -extract VendorID raw -o - - 2>/dev/null || printf 0)"
+  product_id="$(printf '%s\n' "$device" | plutil -extract ProductID raw -o - - 2>/dev/null || printf 0)"
+  preference_key="com.apple.keyboard.modifiermapping.${vendor_id}-${product_id}-0"
+  key_path="${preference_key//./\\.}"
+  current_mapping="$(defaults -currentHost export NSGlobalDomain - 2>/dev/null |
+    plutil -extract "$key_path" json -o - - 2>/dev/null || true)"
+  mapping='{ HIDKeyboardModifierMappingDst = 30064771300; HIDKeyboardModifierMappingSrc = 30064771129; }'
+
+  # Replace this device's array so reruns cannot accumulate duplicate mappings.
+  defaults -currentHost write NSGlobalDomain "$preference_key" -array "$mapping"
+
+  attempt=0
+  while ((attempt < 5)); do
+    current_mapping="$(defaults -currentHost export NSGlobalDomain - 2>/dev/null |
+      plutil -extract "$key_path" json -o - - 2>/dev/null || true)"
+    if [[ "$current_mapping" == *'"HIDKeyboardModifierMappingDst":30064771300,"HIDKeyboardModifierMappingSrc":30064771129'* ]]; then
+      return 0
+    fi
+    attempt=$((attempt + 1))
+    sleep 1
+  done
+
+  printf '%s\n' "error: persistent Caps Lock-to-Control mapping could not be verified." >&2
+  return 1
+}
+
+progress "Applying macOS keyboard, Spotlight, Mission Control, Time Machine, and clock defaults"
+defaults write NSGlobalDomain KeyRepeat -int 2
+defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
+defaults write com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true
+defaults write com.apple.menuextra.clock DateFormat -string "EEE MMM d  h:mm:ss a"
+if ! configure_symbolic_hotkeys; then
+  printf '%s\n' "warning: Spotlight shortcut could not be written; continuing." >&2
+fi
+sudo defaults write /Library/Preferences/com.apple.loginwindow showInputMenu -bool true
+
+progress "Mapping internal-keyboard Caps Lock to Control"
+if ! configure_internal_caps_lock; then
+  printf '%s\n' "warning: Caps Lock was not mapped automatically; configure it in System Settings and debug after bootstrap." >&2
+fi
+
+progress "Removing unwanted default applications from the Dock"
+for dock_item in Maps Mail Music Pages Numbers TV Keynote Phone Games; do
+  if dockutil --find "$dock_item" >/dev/null 2>&1; then
+    dockutil --remove "$dock_item" --no-restart
+  fi
+done
+
+progress "Adding preferred applications to the Dock"
+for dock_app in "Brave Browser" Ghostty 1Password; do
+  if ! dock_has_persistent_app "$dock_app"; then
+    dockutil --add "/Applications/$dock_app.app" --no-restart
+  fi
+done
+
+verify_user_default NSGlobalDomain KeyRepeat 2
+verify_user_default NSGlobalDomain AppleKeyboardUIMode 3
+verify_user_default com.apple.TimeMachine DoNotOfferNewDisksForBackup 1
+verify_user_default com.apple.menuextra.clock DateFormat "EEE MMM d  h:mm:ss a"
+if [[ "$(sudo defaults read /Library/Preferences/com.apple.loginwindow showInputMenu 2>/dev/null)" != "1" ]]; then
+  printf '%s\n' "error: login-window input menu could not be verified; it may need to be supplied by MDM." >&2
+  exit 1
+fi
+
+progress "Restarting affected preference services (no reboot)"
+killall cfprefsd 2>/dev/null || true
+killall pbs 2>/dev/null || true
+killall Spotlight 2>/dev/null || true
+killall SystemUIServer 2>/dev/null || true
+killall Dock 2>/dev/null || true
+
+# Verify the values after all preference consumers have restarted. Checking
+# before this point can report success even when a daemon restores stale data.
+if [[ "$(read_plist_value 'AppleSymbolicHotKeys.64.enabled' || true)" != "true" ||
+      "$(read_plist_value 'AppleSymbolicHotKeys.64.value.parameters.0' || true)" != "32" ||
+      "$(read_plist_value 'AppleSymbolicHotKeys.64.value.parameters.1' || true)" != "49" ||
+      "$(read_plist_value 'AppleSymbolicHotKeys.64.value.parameters.2' || true)" != "786432" ]]; then
+  printf '%s\n' "error: Spotlight shortcut is not Control-Option-Space after preference activation." >&2
+  exit 1
+fi
+if [[ "$(read_plist_value 'AppleSymbolicHotKeys.32.enabled' || true)" != "false" ||
+      "$(read_plist_value 'AppleSymbolicHotKeys.33.enabled' || true)" != "false" ]]; then
+  printf '%s\n' "error: Mission Control Control-Up/Down shortcuts remain enabled after preference activation." >&2
+  exit 1
+fi
+
+# Service restarts can clear the session mapping, so apply it last.
+hidutil property --set \
+  '{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":30064771129,"HIDKeyboardModifierMappingDst":30064771300}]}' \
+  >/dev/null
+
+progress "macOS defaults verified"
