@@ -1,0 +1,99 @@
+#!/bin/bash
+# Runs as root inside the container started by test/linux. The repository
+# snapshot is in /src.
+
+set -uo pipefail
+
+failures=0
+step() { printf '\n# %s\n' "$*"; }
+pass() { printf 'ok - %s\n' "$1"; }
+fail() {
+  failures=$((failures + 1))
+  printf 'not ok - %s\n' "$1"
+}
+
+user=dev
+home=/home/$user
+repo=$home/.dev-setup
+
+as_user() {
+  sudo -u "$user" -H env HOME="$home" USER="$user" TERM=xterm-256color \
+    PATH=/usr/local/bin:/usr/bin:/bin ${GITHUB_TOKEN:+GITHUB_TOKEN="$GITHUB_TOKEN"} "$@"
+}
+
+step "prerequisites from the README: git and a sudo-capable account"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq && apt-get install -y -qq --no-install-recommends sudo git ca-certificates >/dev/null
+useradd --create-home --shell /bin/bash "$user"
+printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$user" >/etc/sudoers.d/$user
+cp -R /src "$repo"
+git -C "$repo" init -q -b main
+git -C "$repo" add -A
+git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm snapshot
+chown -R "$user:$user" "$repo"
+
+step "script/bootstrap"
+if as_user "$repo/script/bootstrap" >/tmp/bootstrap.log 2>&1; then
+  pass "bootstrap succeeds on a clean machine"
+else
+  fail "bootstrap succeeds on a clean machine"
+  tail -n 40 /tmp/bootstrap.log
+fi
+grep -E '^(ok|missing):' /tmp/bootstrap.log
+
+if grep -q 'replace distribution default: /home/dev/.bashrc' /tmp/bootstrap.log; then
+  pass "the unmodified /etc/skel ~/.bashrc is replaced by the managed one"
+else
+  fail "the unmodified /etc/skel ~/.bashrc is replaced by the managed one"
+fi
+
+step "repeated reconciliation"
+if as_user "$repo/script/reconcile" >/tmp/reconcile.log 2>&1; then
+  pass "a second reconcile succeeds"
+else
+  fail "a second reconcile succeeds"
+  tail -n 30 /tmp/reconcile.log
+fi
+for expected in "Every package in linux/packages.txt is installed" "0 newly enabled" \
+  "0 added, 0 stale removed" "installed 0 tools"; do
+  if grep -qF "$expected" /tmp/reconcile.log; then pass "second run: $expected"; else fail "second run: $expected"; fi
+done
+changes="$(as_user git -C "$repo" status --porcelain 2>&1)"
+if [[ -z "$changes" ]]; then pass "reconcile leaves the checkout unchanged (mise.lock included)"; else
+  fail "reconcile leaves the checkout unchanged"
+  printf '%s\n' "$changes"
+fi
+
+step "script/verify"
+if as_user "$repo/script/verify" >/tmp/verify.log 2>&1; then pass "verify succeeds"; else
+  fail "verify succeeds"
+  cat /tmp/verify.log
+fi
+
+step "versions match the lockfile"
+locked_nvim="$(grep -A1 '^\[\[tools."aqua:neovim/neovim"\]\]' "$repo/dotfiles/config/mise/mise.lock" | sed -n 's/^version = "\(.*\)"/\1/p')"
+actual_nvim="$(as_user bash -lc 'nvim --version' | head -n 1)"
+if [[ "$actual_nvim" == "NVIM v$locked_nvim" ]]; then pass "nvim is the locked $locked_nvim"; else fail "nvim $actual_nvim, locked $locked_nvim"; fi
+if as_user bash -lc 'command -v node ruby go' >/dev/null 2>&1; then
+  fail "no global language runtimes on Linux"
+else
+  pass "no global language runtimes on Linux"
+fi
+for tool in rex leaf claude codex; do
+  if as_user bash -lc "$tool --version || $tool version" >/dev/null 2>&1; then pass "$tool runs"; else fail "$tool runs"; fi
+done
+
+step "test suites inside the container"
+if as_user bash -lc "cd $repo && test/run lint dotfiles shell scripts" >/tmp/suites.log 2>&1; then
+  pass "lint, dotfiles, shell and scripts suites pass on Linux"
+else
+  fail "lint, dotfiles, shell and scripts suites pass on Linux"
+fi
+grep -E -A4 '^(not ok|[0-9]+ passed)' /tmp/suites.log
+
+if ((failures == 0)); then
+  printf '\nLinux provisioning: all checks passed\n'
+else
+  printf '\nLinux provisioning: %d check(s) failed\n' "$failures"
+  exit 1
+fi

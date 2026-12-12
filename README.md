@@ -352,6 +352,32 @@ its own `mise trust`). This replaces the old `.bash_env.local` files that
 were sourced in tmux sessions. Machine-wide variables still belong in
 `~/.bash_env.local` or `~/.bash_profile.local`.
 
+## Tests
+
+```sh
+test/run              # lint, dotfiles, shell, scripts (a few seconds)
+test/run linux        # full bootstrap in a clean ubuntu:24.04 container (needs Docker)
+```
+
+| Suite | Covers |
+| --- | --- |
+| `lint` | shellcheck on all provisioning code; errors only for existing shell dotfiles |
+| `dotfiles` | Linking into an empty home, platform and local tags, conflict reporting without overwriting, stale-link cleanup, refusal of legacy links, `migrate-dotfiles` migration, dry run and rollback |
+| `shell` | Interactive login and non-login shells, non-interactive shells and inheriting processes: tool resolution, Bash-it, mise hook, key bindings, `./bin` precedence, project `mise.toml`, nested shells, startup time |
+| `scripts` | Scripts refusing to run on the wrong platform, binstubs and project `mise.toml` ignored by provisioning, `script/update` fast-forward and refusals |
+| `linux` | `script/bootstrap` on a clean machine, a second reconcile that changes nothing, `script/verify`, locked versions, and the suites above inside the container |
+
+Tests use throwaway home directories and never touch the real home's
+dotfiles, packages, launchd agents or macOS settings. They reuse the invoking
+user's mise installs (`~/.local/share/mise`) instead of downloading every
+tool again; set `DEV_SETUP_TEST_MISE_DATA_DIR` to use another directory.
+Interactive and privileged macOS provisioning (`macos/bootstrap`,
+`macos/security`, `macos/defaults`) is never run automatically; check it with
+`macos/verify`.
+
+CI (`.github/workflows/ci.yml`) runs the Linux container test on x64 and
+arm64, and the other suites on macOS.
+
 ## Cheat sheets
 
 Key bindings are documented in [dotfiles/README.md](dotfiles/README.md).

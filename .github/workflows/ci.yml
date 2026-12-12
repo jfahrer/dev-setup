@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux provisioning (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap a clean Ubuntu container and run the suites inside it
+        run: test/linux
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  macos:
+    name: macOS dotfiles and shell
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      # The runner's own home is not provisioned; this lets the test runner
+      # reach the locked toolchain (shellcheck) through mise shims.
+      MISE_GLOBAL_CONFIG_FILE: ${{ github.workspace }}/dotfiles/config/mise/config.toml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install bootstrap dependencies from the Brewfile
+        run: brew install bash mise rcm
+      - name: Install the locked toolchain
+        run: cd "$HOME" && mise install --locked
+      - name: Run the test suites
+        run: test/run lint dotfiles shell scripts

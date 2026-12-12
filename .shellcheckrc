@@ -1,2 +1,4 @@
 external-sources=true
 source-path=SCRIPTDIR
+# Tests pass single-quoted commands to shells they start.
+disable=SC2016

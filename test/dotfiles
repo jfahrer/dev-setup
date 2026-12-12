@@ -1,0 +1,102 @@
+#!/bin/bash
+# rcm linking through script/reconcile, and script/migrate-dotfiles.
+
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+case "$(uname -s)" in
+Darwin) tag=macos other_tag=linux ;;
+*) tag=linux other_tag=macos ;;
+esac
+
+echo "# fresh home"
+home="$(new_home)"
+assert_status "reconcile links dotfiles into an empty home" 0 reconcile_in "$home" dotfiles
+assert_eq "the bashrc link points into the checkout" "$ROOT/dotfiles/bashrc" "$(readlink "$home/.bashrc")"
+assert_eq ".config/nvim is a directory link" "$ROOT/dotfiles/config/nvim" "$(readlink "$home/.config/nvim")"
+assert_eq "the mise.lock link points into the checkout" \
+  "$ROOT/dotfiles/config/mise/mise.lock" "$(readlink "$home/.config/mise/mise.lock")"
+if [[ "$tag" == macos ]]; then
+  assert_eq "tag-macos files are linked on macOS" \
+    "$ROOT/dotfiles/tag-macos/bin/theme" "$(readlink "$home/bin/theme")"
+else
+  assert_eq "tag-macos files are not linked on Linux" "absent" \
+    "$([[ -e "$home/bin/theme" || -L "$home/bin/theme" ]] && echo present || echo absent)"
+fi
+assert_eq "no files from tag-$other_tag are linked" "" \
+  "$(find "$home" -type l -exec readlink {} \; | grep "/tag-$other_tag/" || true)"
+
+assert_status "a second run succeeds" 0 reconcile_in "$home" dotfiles
+assert_contains "a second run adds nothing" "$(last_output)" "0 added, 0 stale removed"
+
+echo "# machine-local tags"
+home="$(new_home)"
+mkdir -p "$ROOT/dotfiles/tag-dev-setup-test"
+trap 'rm -rf "$TEST_TMP" "$ROOT/dotfiles/tag-dev-setup-test"' EXIT
+touch "$ROOT/dotfiles/tag-dev-setup-test/dev-setup-test-file"
+printf 'TAGS="$TAGS dev-setup-test"\n' >"$home/.rcrc.local"
+reconcile_in "$home" dotfiles >/dev/null 2>&1
+assert_eq "tags from ~/.rcrc.local are linked" \
+  "$ROOT/dotfiles/tag-dev-setup-test/dev-setup-test-file" "$(readlink "$home/.dev-setup-test-file")"
+rm -rf "$ROOT/dotfiles/tag-dev-setup-test"
+
+echo "# conflicts are reported, not overwritten"
+home="$(new_home)"
+printf 'local aliases\n' >"$home/.aliases"
+ln -s /etc/hosts "$home/.inputrc"
+assert_status "reconcile fails when unmanaged files are in the way" 1 reconcile_in "$home" dotfiles
+assert_contains "the regular file is reported" "$(last_output)" "$home/.aliases -> not a symlink"
+assert_contains "the foreign symlink is reported" "$(last_output)" "$home/.inputrc -> symlink to /etc/hosts"
+assert_eq "the regular file is untouched" "local aliases" "$(cat "$home/.aliases")"
+assert_eq "the foreign symlink is untouched" "/etc/hosts" "$(readlink "$home/.inputrc")"
+assert_eq "nothing else is linked while conflicts exist" "absent" \
+  "$([[ -L "$home/.bashrc" ]] && echo present || echo absent)"
+
+if [[ -f /etc/skel/.bashrc ]]; then
+  echo "# distribution defaults"
+  home="$(new_home)"
+  cp /etc/skel/.bashrc "$home/.bashrc"
+  printf 'my own\n' >"$home/.inputrc"
+  assert_status "reconcile still refuses a modified file" 1 reconcile_in "$home" dotfiles
+  rm "$home/.inputrc"
+  assert_status "an unmodified /etc/skel copy is replaced" 0 reconcile_in "$home" dotfiles
+  assert_eq "the bashrc link is now managed" "$ROOT/dotfiles/bashrc" "$(readlink "$home/.bashrc")"
+fi
+
+echo "# stale links"
+home="$(new_home)"
+reconcile_in "$home" dotfiles >/dev/null 2>&1
+ln -s "$ROOT/dotfiles/bin/removed-script" "$home/bin/removed-script"
+ln -s /nonexistent/elsewhere "$home/bin/foreign-dangling"
+assert_status "reconcile succeeds with stale links" 0 reconcile_in "$home" dotfiles
+assert_eq "a dangling link into dotfiles/ is removed" "absent" \
+  "$([[ -L "$home/bin/removed-script" ]] && echo present || echo absent)"
+assert_eq "a dangling link elsewhere is kept" "/nonexistent/elsewhere" "$(readlink "$home/bin/foreign-dangling")"
+
+echo "# legacy installations"
+legacy="$TEST_TMP/legacy-dotfiles"
+cp -R "$ROOT/dotfiles" "$legacy"
+git -C "$legacy" init -q && git -C "$legacy" add -A && git -C "$legacy" -c user.name=t -c user.email=t@example.com commit -qm legacy
+home="$(new_home)"
+# Link the home to the legacy copy the way the old repository did.
+rcm_bin="$(dirname "$(command -v rcup)")"
+in_home "$home" env PATH="$rcm_bin:/usr/bin:/bin" RCRC="$legacy/rcrc" rcup -d "$legacy" >/dev/null 2>&1
+assert_eq "the legacy fixture links ~/.rcrc to the legacy checkout" "$legacy/rcrc" "$(readlink "$home/.rcrc")"
+assert_status "reconcile refuses a home linked to another checkout" 1 reconcile_in "$home" dotfiles
+assert_contains "it points to script/migrate-dotfiles" "$(last_output)" "migrate-dotfiles"
+
+printf 'machine-local\n' >"$home/.gitconfig.local"
+assert_status "migrate-dotfiles --dry-run succeeds" 0 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles" --dry-run
+assert_eq "a dry run changes nothing" "$legacy/bashrc" "$(readlink "$home/.bashrc")"
+assert_status "migrate-dotfiles succeeds" 0 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles"
+assert_eq "links now point into the checkout" "$ROOT/dotfiles/bashrc" "$(readlink "$home/.bashrc")"
+assert_eq "directory links move too" "$ROOT/dotfiles/config/nvim" "$(readlink "$home/.config/nvim")"
+assert_eq "local overrides are preserved" "machine-local" "$(cat "$home/.gitconfig.local")"
+assert_status "reconcile accepts the migrated home" 0 reconcile_in "$home" dotfiles
+assert_status "migrate-dotfiles --rollback succeeds" 0 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles" --rollback
+assert_eq "rollback restores the legacy links" "$legacy/bashrc" "$(readlink "$home/.bashrc")"
+
+printf 'uncommitted\n' >>"$legacy/aliases"
+assert_status "migrate-dotfiles refuses uncommitted legacy changes" 1 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles"
+
+finish

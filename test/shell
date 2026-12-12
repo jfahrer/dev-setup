@@ -1,0 +1,82 @@
+#!/bin/bash
+# Bash startup in every execution context, in a throwaway home provisioned with
+# script/reconcile (Bash-it, dotfiles and the locked mise toolchain).
+
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+home="$(new_home)"
+echo "# provisioning a throwaway home"
+assert_status "reconcile bash-it, dotfiles and mise" 0 reconcile_in "$home" bash-it dotfiles mise
+assert_status "a second reconcile succeeds" 0 reconcile_in "$home" bash-it dotfiles mise
+assert_contains "the second reconcile adds no links" "$(last_output)" "0 added, 0 stale removed"
+assert_contains "the second reconcile enables nothing" "$(last_output)" "0 newly enabled"
+assert_contains "the second reconcile installs no tools" "$(last_output)" "installed 0 tools"
+
+installs="$home/.local/share/mise/installs"
+shims="$home/.local/share/mise/shims"
+
+# Run Bash in the throwaway home; stdout and stderr are kept apart.
+sh_out() { in_home "$home" "$TEST_BASH" "$@" 2>"$TEST_TMP/stderr" </dev/null; }
+sh_err() { grep -v -e 'no job control' -e 'cannot set terminal process group' -e '^logout$' "$TEST_TMP/stderr" || true; }
+
+project="$TEST_TMP/project"
+mkdir -p "$project/bin"
+printf '#!/bin/sh\necho binstub\n' >"$project/bin/rg"
+chmod +x "$project/bin/rg"
+printf '[env]\nDEV_SETUP_TEST = "project"\n' >"$project/mise.toml"
+in_home "$home" env PATH="$(dirname "$(command -v mise)"):/usr/bin:/bin" mise trust "$project/mise.toml" >/dev/null 2>&1
+
+echo "# interactive login shell"
+out="$(sh_out -lic 'type -P nvim rg fzf claude; printf "BASH_IT=%s\n" "$BASH_IT"; declare -p PROMPT_COMMAND; bind -s | grep -c -e __fzf_cd__ -e __fzf_select__; bind -p | grep -F "\"\\C-t\""; complete -p g; printf "FIRST=%s\n" "${PATH%%:*}"')"
+assert_eq "starts without errors" "" "$(sh_err)"
+assert_eq "nvim, rg, fzf and claude come from mise" 4 "$(grep -c "^$installs/" <<<"$out")"
+assert_contains "Bash-it is loaded" "$out" "BASH_IT=$home/.bash-it"
+assert_contains "the mise hook survives Bash-it" "$out" "_mise_hook"
+assert_contains "fzf's cd and file widgets are rebound" "$out" $'\n2\n'
+assert_contains "Ctrl-T transposes characters" "$out" '"\C-t": transpose-chars'
+assert_contains "g completes like git" "$out" "__git_main g"
+assert_contains "./bin comes first" "$out" "FIRST=./bin"
+
+echo "# interactive non-login shell (Linux terminals, Rex panes)"
+out="$(sh_out -ic 'type -P nvim; printf "BASH_IT=%s\n" "$BASH_IT"')"
+assert_eq "starts without errors" "" "$(sh_err)"
+assert_contains "mise tools resolve" "$out" "$installs/"
+assert_contains "Bash-it is loaded" "$out" "BASH_IT=$home/.bash-it"
+
+echo "# non-interactive login shell"
+out="$(sh_out -lc 'type -P nvim rg claude codex leaf; type -t g || echo no-g')"
+assert_eq "starts without errors or key binding warnings" "" "$(sh_err)"
+assert_eq "agents and tools resolve through shims" 5 "$(grep -c "^$shims/" <<<"$out")"
+assert_contains "interactive helpers are not loaded" "$out" "no-g"
+
+echo "# non-interactive processes that inherit the environment"
+out="$(sh_out -lc 'exec /bin/sh -c "command -v nvim; command -v claude; nvim --version | head -n 1"')"
+assert_eq "an inheriting /bin/sh finds mise tools" 2 "$(grep -c "^$shims/" <<<"$out")"
+assert_contains "the nvim shim runs the locked version" "$out" "NVIM v"
+
+echo "# project directories"
+out="$(sh_out -lic "cd '$project' && _mise_hook >/dev/null 2>&1; rg; printf 'ENV=%s\n' \"\${DEV_SETUP_TEST:-}\"; cd / && _mise_hook >/dev/null 2>&1; printf 'ENV=%s\n' \"\${DEV_SETUP_TEST:-unset}\"")"
+assert_contains "./bin binstubs take precedence over mise tools" "$out" "binstub"
+assert_contains "a trusted mise.toml applies on cd" "$out" "ENV=project"
+assert_contains "and unapplies on leaving" "$out" "ENV=unset"
+out="$(sh_out -lc "cd '$project' && rg")"
+assert_eq "binstubs win in non-interactive shells too" "binstub" "$out"
+
+echo "# nested shells"
+out="$(sh_out -lic "$TEST_BASH -lic 'printf \"%s\n\" \"\$PATH\"' 2>/dev/null")"
+path_line="$(tail -n 1 <<<"$out")"
+assert_eq "a nested login shell keeps ./bin first" "./bin" "${path_line%%:*}"
+assert_eq "a nested login shell has no duplicate PATH entries" "" \
+  "$(tr ':' '\n' <<<"$path_line" | sort | uniq -d)"
+
+echo "# startup time"
+start="$(date +%s%N 2>/dev/null)"
+if [[ "$start" =~ ^[0-9]+$ ]]; then
+  for _ in 1 2 3 4 5; do sh_out -lic exit >/dev/null; done
+  ms=$((($(date +%s%N) - start) / 5000000))
+  printf '# interactive login shell: %d ms\n' "$ms"
+  if ((ms < 1000)); then pass "interactive login shell starts in under a second"; else fail "interactive login shell takes ${ms} ms"; fi
+fi
+
+finish

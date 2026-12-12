@@ -1,0 +1,50 @@
+#!/bin/bash
+# Run the automated checks. All of them use throwaway home directories; none
+# changes this machine's dotfiles, packages, services or settings.
+#
+# Usage: test/run [SUITE...]
+#
+# Suites (default: lint dotfiles shell scripts):
+#   lint      shellcheck on all shell code
+#   dotfiles  rcm linking, conflicts, stale links, migration from ~/.dotfiles
+#   shell     Bash startup in every execution context
+#   scripts   platform guards, trusted PATH, script/update safety
+#   linux     full bootstrap twice in a clean Ubuntu container (needs Docker)
+#
+# Interactive and privileged macOS provisioning (macos/bootstrap, security,
+# defaults) is never run by tests; check it with macos/verify.
+
+set -uo pipefail
+unset CDPATH
+dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Tests use the shared mise toolchain (shellcheck, for example) whatever shell
+# they are started from.
+mise_shims="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+export PATH="$mise_shims:$PATH"
+
+suites=("$@")
+((${#suites[@]} > 0)) || suites=(lint dotfiles shell scripts)
+
+failed=()
+for suite in "${suites[@]}"; do
+  case "$suite" in
+  -h | --help)
+    sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  lint | dotfiles | shell | scripts | linux) ;;
+  *)
+    printf 'unknown suite: %s\n' "$suite" >&2
+    exit 2
+    ;;
+  esac
+  printf '\n### %s\n' "$suite"
+  "$dir/$suite" || failed+=("$suite")
+done
+
+if ((${#failed[@]} > 0)); then
+  printf '\nFailed: %s\n' "${failed[*]}" >&2
+  exit 1
+fi
+printf '\nAll suites passed: %s\n' "${suites[*]}"

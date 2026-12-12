@@ -1,0 +1,54 @@
+#!/bin/bash
+# Static checks: shellcheck on all shell code. Provisioning code must be free of
+# warnings; shell dotfiles and helper scripts in dotfiles/ are held to errors
+# only, so this does not force rewrites of existing configuration.
+
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+cd "$ROOT" || exit 1
+
+shellcheck_bin="$(command -v shellcheck || true)"
+if [[ -z "$shellcheck_bin" ]]; then
+  fail "shellcheck is installed (it comes from the mise toolchain)"
+  finish
+  exit
+fi
+
+is_shell_script() {
+  [[ "$1" == *.sh ]] || [[ "$(head -n 1 "$1")" =~ ^#!.*(ba)?sh ]]
+}
+
+provisioning=()
+while IFS= read -r -d '' file; do
+  is_shell_script "$file" && provisioning+=("$file")
+done < <(find install script macos linux test -type f -print0 | sort -z)
+
+dotfiles=()
+while IFS= read -r -d '' file; do
+  is_shell_script "$file" && dotfiles+=("$file")
+done < <(find dotfiles/bin dotfiles/tag-*/bin -type f -print0 2>/dev/null | sort -z)
+# Shell configuration without a shebang.
+dotfiles+=(dotfiles/bash_env dotfiles/bashrc dotfiles/bash_profile dotfiles/bash_it_profile
+  dotfiles/aliases dotfiles/custom_functions dotfiles/docker_helpers dotfiles/fzf.bash
+  dotfiles/mise.bash dotfiles/coursier.bash)
+
+if out="$("$shellcheck_bin" "${provisioning[@]}" 2>&1)"; then
+  pass "shellcheck: ${#provisioning[@]} provisioning scripts"
+else
+  fail "shellcheck: provisioning scripts" "$out"
+fi
+
+if out="$("$shellcheck_bin" --shell=bash --severity=error "${dotfiles[@]}" 2>&1)"; then
+  pass "shellcheck (errors only): ${#dotfiles[@]} shell dotfiles"
+else
+  fail "shellcheck (errors only): shell dotfiles" "$out"
+fi
+
+for file in "${dotfiles[@]}"; do
+  if ! bash -n "$file" 2>"$TEST_TMP/syntax"; then
+    fail "bash -n $file" "$(cat "$TEST_TMP/syntax")"
+  fi
+done
+pass "bash -n: shell dotfiles parse"
+
+finish

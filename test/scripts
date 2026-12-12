@@ -1,0 +1,90 @@
+#!/bin/bash
+# Lifecycle script behavior: platform guards, the trusted execution
+# environment, and the safety rules of script/update.
+
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+case "$(uname -s)" in
+Darwin) other=linux ;;
+*) other=macos ;;
+esac
+
+echo "# platform guards"
+for script in bootstrap packages; do
+  assert_status "$other/$script refuses to run here" 1 "$ROOT/$other/$script"
+  assert_contains "$other/$script explains why" "$(last_output)" "supports $other only"
+done
+if [[ "$other" == macos ]]; then
+  for script in theme-sync verify; do
+    assert_status "macos/$script refuses to run here" 1 "$ROOT/macos/$script"
+  done
+  assert_status "script/upgrade refuses to run outside macOS" 1 "$ROOT/script/upgrade"
+fi
+assert_status "reconcile rejects unknown steps" 1 "$ROOT/script/reconcile" no-such-step
+
+echo "# trusted execution environment"
+home="$(new_home)"
+project="$TEST_TMP/hostile-project"
+mkdir -p "$project/bin" "$home/bin"
+for tool in git rcup lsrc mise bash brew; do
+  for dir in "$project/bin" "$home/bin"; do
+    printf '#!/bin/sh\ntouch "%s/PWNED-%s"\nexit 1\n' "$TEST_TMP" "$tool" >"$dir/$tool"
+    chmod +x "$dir/$tool"
+  done
+done
+# A project configuration that would break mise if provisioning loaded it.
+printf '[tools]\njq = "0.0.0-does-not-exist"\n' >"$project/mise.toml"
+(
+  cd "$project" &&
+    env -i HOME="$home" USER="$(id -un)" TERM=xterm \
+      PATH="./bin:$home/bin:/usr/bin:/bin" CDPATH="$TEST_TMP" \
+      ${BASH_IT_REPO_URL:+BASH_IT_REPO_URL="$BASH_IT_REPO_URL"} \
+      "$ROOT/script/reconcile" bash-it dotfiles mise
+) >"$TEST_TMP/last.out" 2>&1
+status=$?
+assert_eq "reconcile succeeds from a project with binstubs and its own mise.toml" 0 "$status"
+assert_eq "no binstub from ./bin or ~/bin was executed" "" "$(cd "$TEST_TMP" && ls PWNED-* 2>/dev/null)"
+
+echo "# script/update"
+# Snapshot the working tree (including uncommitted changes) as a repository.
+origin="$TEST_TMP/origin"
+mkdir -p "$origin"
+(cd "$ROOT" && git ls-files -co --exclude-standard -z | xargs -0 env COPYFILE_DISABLE=1 tar -cf -) | tar -xf - -C "$origin"
+git -C "$origin" init -q -b main
+git -C "$origin" add -A
+git -C "$origin" -c user.name=t -c user.email=t@example.com commit -qm snapshot
+git clone -q --bare "$origin" "$TEST_TMP/remote.git"
+checkout="$TEST_TMP/checkout"
+git clone -q "$TEST_TMP/remote.git" "$checkout"
+home="$(new_home)"
+update() { in_home "$home" "$checkout/script/update" dotfiles; }
+
+assert_status "update reconciles when already up to date" 0 update
+assert_contains "it reports that nothing changed" "$(last_output)" "Already up to date."
+assert_eq "dotfiles link into the updated checkout" "$checkout/dotfiles/bashrc" "$(readlink "$home/.bashrc")"
+
+publisher="$TEST_TMP/publisher"
+git clone -q "$TEST_TMP/remote.git" "$publisher"
+printf '# approved change\n' >>"$publisher/dotfiles/aliases"
+git -C "$publisher" -c user.name=t -c user.email=t@example.com commit -qam "Approved change"
+git -C "$publisher" push -q
+assert_status "update fast-forwards to approved changes" 0 update
+assert_contains "it lists the incoming commits" "$(last_output)" "Approved change"
+assert_contains "the change is live through the symlink" "$(cat "$home/.aliases")" "# approved change"
+
+printf '# local edit\n' >>"$checkout/dotfiles/gitconfig"
+head_before="$(git -C "$checkout" rev-parse HEAD)"
+assert_status "update refuses uncommitted changes" 1 update
+assert_contains "the local edit is kept" "$(cat "$checkout/dotfiles/gitconfig")" "# local edit"
+git -C "$checkout" checkout -q -- dotfiles/gitconfig
+
+git -C "$checkout" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m "Local work"
+git -C "$publisher" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m "Remote work"
+git -C "$publisher" push -q
+assert_status "update refuses a diverged branch" 1 update
+assert_contains "it explains the divergence" "$(last_output)" "diverged"
+assert_eq "local commits are kept" "Local work" "$(git -C "$checkout" log -1 --format=%s)"
+assert_eq "HEAD only moved by the earlier fast-forward" "$head_before" "$(git -C "$checkout" rev-parse HEAD~1)"
+
+finish

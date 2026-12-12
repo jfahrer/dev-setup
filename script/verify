@@ -4,8 +4,6 @@
 # script/reconcile repairs most of them. Machine-level macOS settings are
 # checked separately by macos/verify.
 
-# Commands passed to fresh_bash expand in that shell, not here.
-# shellcheck disable=SC2016
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=lib/dotfiles.sh
