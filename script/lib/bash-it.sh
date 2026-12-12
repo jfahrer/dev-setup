@@ -40,7 +40,7 @@ bash_it_checkout() {
   local revision="$1"
   if [[ ! -e "$BASH_IT_DIR" ]]; then
     info "Cloning Bash-it into $BASH_IT_DIR"
-    git clone --quiet --filter=blob:none --no-checkout "$BASH_IT_REPO_URL" "$BASH_IT_DIR"
+    git clone --quiet --no-checkout "$BASH_IT_REPO_URL" "$BASH_IT_DIR"
     git -C "$BASH_IT_DIR" checkout --quiet --detach "$revision"
     return
   fi
