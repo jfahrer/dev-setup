@@ -24,6 +24,15 @@ sandbox_env=()
 if [[ -r /proc/1/environ ]]; then
   mapfile -d '' -t sandbox_env </proc/1/environ
 fi
+# Panes that Rex starts without a shell, such as Leaf's (`sh -c ...`), find
+# the mise toolchain through its shims, like other non-interactive processes
+# (dotfiles/bash_env).
+mise_shims="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+for i in "${!sandbox_env[@]}"; do
+  if [[ "${sandbox_env[i]}" == PATH=* && ":${sandbox_env[i]#PATH=}:" != *":$mise_shims:"* ]]; then
+    sandbox_env[i]="PATH=$mise_shims:${sandbox_env[i]#PATH=}"
+  fi
+done
 # DHI_BANNER_SHOWN keeps the image's login banner (/etc/profile.d/01-dhi.sh)
 # out of every Rex pane.
 sandbox_env+=("HOME=$HOME" "USER=$(id -un)" "LOGNAME=$(id -un)" "SHELL=/bin/bash" "DHI_BANNER_SHOWN=1")
