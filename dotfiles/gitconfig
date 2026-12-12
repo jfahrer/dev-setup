@@ -56,8 +56,6 @@
 	ui = true
 [pull]
 	default = simple
-[credentials]
-	helper = osxkeychain
 [init]
 	defaultBranch = main
 [diff]
