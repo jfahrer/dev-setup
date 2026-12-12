@@ -1,0 +1,8 @@
+# Docker sandboxes only (the sandbox rcm tag, set by sandbox/bootstrap).
+#
+# Trust every mise configuration under ~/workspace, so a project's mise.toml
+# and a worktree's mise.local.toml take effect without `mise trust` in each new
+# worktree. A sandbox already runs whatever its repositories contain (agents
+# execute their code), so this adds no access. Elsewhere, trust stays manual.
+[settings]
+trusted_config_paths = ["~/workspace"]

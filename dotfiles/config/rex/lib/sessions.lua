@@ -5,38 +5,66 @@ local M = {}
 local T = "com.superlogical.terminal"
 
 -- The directories in ~/workspace and ~ on the session's server, as picker items
--- ({ id = absolute path, title = path shown with ~ }), and that server's home.
+-- ({ id = absolute path, title = path shown with ~ }), and that server's home. The
+-- worktrees in a <repo>.worktrees directory (git wt) are listed in its place.
 local function dir_items(S, ctx)
 	local items, seen, home = {}, {}, nil
-	for _, dir in ipairs({ "~/workspace", "~" }) do
+	local function list(dir)
 		local ok, res = pcall(S.block.call, T, "list_dir", { block_id = ctx.block_id, path = dir })
-		if ok and res and res.status == "ok" then
-			home = home or (res.home ~= "" and res.home) or nil
-			local names = {}
-			for _, e in ipairs(res.entries or {}) do
-				names[#names + 1] = e.name
+		if not (ok and res and res.status == "ok") then
+			return nil
+		end
+		home = home or (res.home ~= "" and res.home) or nil
+		local names = {}
+		for _, e in ipairs(res.entries or {}) do
+			names[#names + 1] = e.name
+		end
+		table.sort(names)
+		return res.path, names
+	end
+	local function add(path)
+		if not seen[path] then
+			seen[path] = true
+			local title = path
+			if home and path:sub(1, #home + 1) == home .. "/" then
+				title = "~" .. path:sub(#home + 1)
 			end
-			table.sort(names)
-			for _, name in ipairs(names) do
-				local path = res.path .. "/" .. name
-				if not seen[path] then
-					seen[path] = true
-					local title = path
-					if home and path:sub(1, #home + 1) == home .. "/" then
-						title = "~" .. path:sub(#home + 1)
-					end
-					items[#items + 1] = { id = path, title = title }
+			items[#items + 1] = { id = path, title = title }
+		end
+	end
+	for _, dir in ipairs({ "~/workspace", "~" }) do
+		local path, names = list(dir)
+		for _, name in ipairs(names or {}) do
+			local sub = path .. "/" .. name
+			local worktrees = name:match("%.worktrees$") and select(2, list(sub))
+			if worktrees and #worktrees > 0 then
+				for _, wt in ipairs(worktrees) do
+					add(sub .. "/" .. wt)
 				end
+			else
+				add(sub)
 			end
 		end
 	end
 	return items, home
 end
 
--- The session named after dir on server S (its basename, dots included),
--- created there in dir if needed.
+-- The session name for dir: its basename (dots included), or <repo>/<branch> for a
+-- worktree in <repo>.worktrees (git wt). session-picker names them the same way.
+function M.session_name(dir)
+	dir = dir:gsub("/+$", "")
+	local parent, base = dir:match("^(.*)/([^/]+)$")
+	local repo = parent and parent:match("([^/]+)%.worktrees$")
+	if repo then
+		return repo .. "/" .. base
+	end
+	return base or dir
+end
+
+-- The session named after dir on server S (M.session_name), created there in dir
+-- if needed.
 local function session_for_dir(S, dir)
-	local name = dir:match("([^/]+)/*$") or dir
+	local name = M.session_name(dir)
 	local list = S.call("session.list", {})
 	for _, s in ipairs(list and list.sessions or {}) do
 		if s.label == name then
