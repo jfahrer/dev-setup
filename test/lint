@@ -21,7 +21,7 @@ is_shell_script() {
 provisioning=()
 while IFS= read -r -d '' file; do
   is_shell_script "$file" && provisioning+=("$file")
-done < <(find install script macos linux test -type f -print0 | sort -z)
+done < <(find install script macos linux sandbox test -type f -print0 | sort -z)
 
 dotfiles=()
 while IFS= read -r -d '' file; do

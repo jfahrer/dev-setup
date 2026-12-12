@@ -45,6 +45,25 @@ export HISTIGNORE="h:history"
 export LANG=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
 
+# Docker sandboxes (sbx) keep sandbox-wide variables in this file; their own
+# default ~/.bashrc loads it the same way.
+if [ -r /etc/sandbox-persistent.sh ]; then
+  . /etc/sandbox-persistent.sh
+fi
+
+# In Docker sandboxes ~/.gitconfig belongs to sbx (see sandbox/bootstrap), so
+# Git reads the managed configuration directly.
+if [ -n "${SANDBOX_ID:-}" ] && [ ! -L "$HOME/.gitconfig" ] &&
+  [ -r "${DEV_SETUP_DIR:-$HOME/.dev-setup}/dotfiles/gitconfig" ]; then
+  export GIT_CONFIG_GLOBAL="${DEV_SETUP_DIR:-$HOME/.dev-setup}/dotfiles/gitconfig"
+fi
+
+# In Docker sandboxes, opencode reaches oMLX on the Mac through sbx's proxy:
+# sandbox/opencode.json overrides its address in config/opencode/opencode.json.
+if [ -n "${SANDBOX_ID:-}" ]; then
+  export OPENCODE_CONFIG="${DEV_SETUP_DIR:-$HOME/.dev-setup}/sandbox/opencode.json"
+fi
+
 # Machine-wide local variables.
 if [ -f ~/.bash_env.local ]; then
   . ~/.bash_env.local

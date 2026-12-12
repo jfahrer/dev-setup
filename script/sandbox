@@ -1,0 +1,165 @@
+#!/bin/bash
+# Manage Docker sandboxes built from the dev-setup kit (sandbox/kit.yaml), from
+# the Mac. Everything else is plain sbx: `sbx ls`, `sbx stop NAME`,
+# `sbx run --name NAME` (a shell), `sbx exec -it NAME bash -l`.
+#
+# Usage:
+#   script/sandbox create NAME [--ref BRANCH] [--repo URL] [SBX_CREATE_OPTION...]
+#       Create a sandbox from the kit. Its install hook clones dev-setup
+#       (default: the public repository, branch main) and provisions the
+#       environment; then it is connected to Rex (below). Options after NAME
+#       go to `sbx create`, for example --memory 16g or --cpus 8.
+#   script/sandbox connect NAME
+#       Start the sandbox if needed, publish its Rex server on a fixed Mac
+#       loopback port (47300-47399; sbx keeps it across restarts), and register
+#       it as the Rex host "sbx-NAME". Use it with `rex -S sbx-NAME ...` or in
+#       the Rex app, with the app's Remote Control off (README: Sandboxes).
+#   script/sandbox update NAME
+#       Run script/update inside the sandbox: fast-forward its dev-setup
+#       checkout and reconcile. Running Rex sessions and agents keep running.
+#   script/sandbox rm NAME
+#       Remove the sandbox (`sbx rm`, which asks first) and its Rex host.
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+require_os macos
+
+REX_PORT=7297
+# Fixed Mac loopback ports for sandbox Rex servers. The kit's own publication
+# gets a new ephemeral port at every start, which would break the Rex host.
+PIN_FIRST=47300
+PIN_LAST=47399
+
+# sbx builds a kit from a local directory with the Docker CLI when one is
+# installed, which needs a running Docker engine and buildx; build it in sbx's
+# own builder sandbox instead.
+export SBX_KIT_BUILDER=sandbox
+
+usage() {
+  sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  exit "${1:-2}"
+}
+
+command -v sbx >/dev/null 2>&1 || die "sbx is not installed (macos/Brewfile: docker/tap/sbx)."
+
+sandbox_exists() {
+  sbx ls --json | jq -e --arg name "$1" 'any(.[]; .name == $name)' >/dev/null
+}
+
+sandbox_running() {
+  sbx ls --json | jq -e --arg name "$1" 'any(.[]; .name == $name and .status == "running")' >/dev/null
+}
+
+# The endpoints of the Rex host LABEL, one per line; fails if there is none.
+rex_host_endpoints() {
+  rex hosts list --json |
+    jq -er --arg label "$1" '[.hosts[]? | select(.host.label == $label)] | if length == 0 then error("none") else .[0].host.endpoints[] end' 2>/dev/null
+}
+
+# The pinned Mac port of sandbox NAME's Rex server, if it has one.
+pinned_port() {
+  sbx port ls "$1" --json |
+    jq -r --argjson port "$REX_PORT" --argjson first "$PIN_FIRST" --argjson last "$PIN_LAST" \
+      'map(select(.sandbox_port == $port and .host_port >= $first and .host_port <= $last))[0].host_port // empty'
+}
+
+# Publish sandbox NAME's Rex server on the first pin port that no sandbox uses
+# and nothing on the Mac listens on; prints it.
+pin_port() {
+  local name="$1" used port
+  used="$(sbx ls --json | jq -r '.[].ports[]?.host_port')"
+  for ((port = PIN_FIRST; port <= PIN_LAST; port++)); do
+    grep -qx "$port" <<<"$used" && continue
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 && continue
+    sbx port publish "$name" "127.0.0.1:$port:$REX_PORT" >/dev/null
+    echo "$port"
+    return
+  done
+  die "no free port in $PIN_FIRST-$PIN_LAST for sandbox $name's Rex server."
+}
+
+cmd_create() {
+  local name="${1:-}"
+  [[ -n "$name" ]] || usage
+  shift
+  local args=()
+  while (($# > 0)); do
+    case "$1" in
+    --ref)
+      args+=(--kit-arg "ref=${2:?--ref needs a branch}")
+      shift 2
+      ;;
+    --repo)
+      args+=(--kit-arg "repo=${2:?--repo needs a URL}")
+      shift 2
+      ;;
+    *)
+      args+=("$1")
+      shift
+      ;;
+    esac
+  done
+  ! sandbox_exists "$name" || die "sandbox $name already exists."
+
+  progress "Creating sandbox $name (provisioning takes a few minutes)"
+  sbx create --name "$name" "${args[@]}" "$DEV_SETUP_ROOT/sandbox"
+  cmd_connect "$name"
+}
+
+cmd_connect() {
+  local name="${1:-}" port label endpoint current
+  [[ -n "$name" ]] || usage
+  sandbox_exists "$name" || die "no sandbox named $name."
+
+  if ! sandbox_running "$name"; then
+    progress "Starting sandbox $name"
+    sbx run --detach --name "$name" >/dev/null
+  fi
+
+  sbx port ls "$name" --json | jq -e --argjson port "$REX_PORT" 'any(.[]; .sandbox_port == $port)' >/dev/null ||
+    die "sandbox $name publishes no port for Rex ($REX_PORT); was it created from this kit?"
+  port="$(pinned_port "$name")"
+  [[ -n "$port" ]] || port="$(pin_port "$name")"
+
+  label="sbx-$name"
+  endpoint="http://127.0.0.1:$port"
+  if ! current="$(rex_host_endpoints "$label")"; then
+    rex hosts add "$label" "$endpoint" >/dev/null
+    info "Added Rex host $label ($endpoint)"
+  elif [[ "$current" != "$endpoint" ]]; then
+    rex hosts edit "$label" --endpoint "$endpoint" >/dev/null
+    info "Updated Rex host $label ($endpoint)"
+  else
+    info "Rex host $label is $endpoint"
+  fi
+
+  rex -S "$label" server status >/dev/null 2>&1 ||
+    warn "the Rex server in $name does not answer yet; it starts with the sandbox (sandbox/startup)."
+  info "Open it with: rex -S $label new SESSION   (or pick $label in the Rex app)"
+}
+
+cmd_update() {
+  local name="${1:-}"
+  [[ -n "$name" ]] || usage
+  sandbox_exists "$name" || die "no sandbox named $name."
+  sbx exec "$name" /home/agent/.dev-setup/script/update
+}
+
+cmd_rm() {
+  local name="${1:-}"
+  [[ -n "$name" ]] || usage
+  sbx rm "$name"
+  if rex_host_endpoints "sbx-$name" >/dev/null; then
+    rex hosts remove "sbx-$name" >/dev/null
+    info "Removed Rex host sbx-$name"
+  fi
+}
+
+case "${1:-}" in
+create | connect | update | rm)
+  cmd="$1"
+  shift
+  "cmd_$cmd" "$@"
+  ;;
+-h | --help) usage 0 ;;
+*) usage ;;
+esac

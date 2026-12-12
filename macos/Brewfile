@@ -4,6 +4,7 @@
 # agents are managed by mise (dotfiles/config/mise/config.toml) instead.
 
 tap "cormacrelf/tap"
+tap "docker/tap"
 tap "jundot/omlx"
 
 brew "bash"
@@ -54,6 +55,7 @@ cask "gpg-suite-no-mail"
 cask "obsidian"
 cask "rectangle"
 cask "rex-app"
+cask "docker/tap/sbx"
 cask "screenflow"
 cask "slack"
 cask "sublime-text"

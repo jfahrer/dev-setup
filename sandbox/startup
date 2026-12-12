@@ -1,0 +1,48 @@
+#!/bin/bash
+# Start the services of a dev-setup sandbox. The kit's startup hook runs this
+# on every sandbox start, and sandbox/bootstrap at the end of provisioning.
+# Idempotent: a running service is left alone, so active Rex sessions and the
+# agents in them are never restarted.
+#
+# Rex server: the sandbox's own server, separate from the Mac's. Besides its
+# local socket ($XDG_RUNTIME_DIR/rex, used by the rex CLI inside the sandbox),
+# it listens on TCP port 7297 for the Mac's Rex client. Rex has no
+# authentication on plain TCP, so every connection gets full access to this
+# server; sbx publishes the port only on the Mac's loopback interface (port@1
+# in kit.yaml), never to the network.
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os linux
+
+REX_PORT=7297
+
+command -v rex >/dev/null 2>&1 || die "rex is not installed; run ~/.dev-setup/sandbox/bootstrap."
+
+# Lifecycle hooks run with almost no environment. Rex terminals need the one
+# sbx gives the sandbox's own processes and `sbx exec` sessions: the network
+# proxy and its CA, credential placeholders, XDG_RUNTIME_DIR, SANDBOX_NAME.
+# PID 1 runs as this user with exactly that environment.
+sandbox_env=()
+if [[ -r /proc/1/environ ]]; then
+  mapfile -d '' -t sandbox_env </proc/1/environ
+fi
+# DHI_BANNER_SHOWN keeps the image's login banner (/etc/profile.d/01-dhi.sh)
+# out of every Rex pane.
+sandbox_env+=("HOME=$HOME" "USER=$(id -un)" "LOGNAME=$(id -un)" "SHELL=/bin/bash" "DHI_BANNER_SHOWN=1")
+
+in_sandbox_env() {
+  (cd "$HOME" && env -i "${sandbox_env[@]}" REX_AUTOSTART=0 "$@")
+}
+
+if in_sandbox_env rex server status >/dev/null 2>&1; then
+  info "Rex server already running"
+else
+  progress "Starting the Rex server"
+  # rex server start hands only a few variables to the server it launches;
+  # --env passes the rest. The values are placeholders, not secrets.
+  env_args=()
+  for var in "${sandbox_env[@]}"; do
+    env_args+=(--env "$var")
+  done
+  in_sandbox_env rex server start --extra-listen "http://0.0.0.0:$REX_PORT" --allow-anonymous "${env_args[@]}"
+fi

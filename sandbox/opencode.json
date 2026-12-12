@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "omlx": {
+      "options": {
+        "baseURL": "http://host.docker.internal:8000/v1"
+      }
+    }
+  }
+}

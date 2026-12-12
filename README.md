@@ -24,6 +24,7 @@ overwrite files they do not manage, or restart the Mac.
 | `script/verify` | Read-only check of the development environment | Nothing |
 | `macos/verify` | Read-only check of machine-level macOS settings (uses sudo) | Nothing |
 | `test/run` | Automated checks (see [Tests](#tests)) | Nothing outside temporary directories |
+| `script/sandbox` | Create, connect, update and remove Docker sandboxes (Mac only; see [Docker sandboxes](#docker-sandboxes)) | Sandboxes, Rex hosts |
 
 Machine-level macOS settings (security, preferences, Dock, login shell,
 software updates) are applied only by `script/bootstrap`. Routine updates
@@ -57,6 +58,12 @@ dev-setup/
 │   ├── bootstrap        # Initial provisioning: apt packages, mise and Rex repositories
 │   ├── packages         # Install missing apt packages
 │   └── packages.txt
+├── sandbox/             # Docker sandbox kit (sbx)
+│   ├── kit.yaml         # Capabilities: hooks, Rex port, credentials, network allowlist
+│   ├── kit.dockerfile   # Base image (sbx's shell image, unchanged)
+│   ├── bootstrap        # Provisioning inside a new sandbox (install hook)
+│   ├── startup          # Starts the sandbox's Rex server (startup hook, every start)
+│   └── opencode.json    # opencode override: oMLX through the sbx proxy
 ├── script/              # Shared lifecycle commands (see above)
 │   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh
 │   └── migrate-dotfiles # One-time move of symlinks from ~/.dotfiles
@@ -102,6 +109,87 @@ repositories. It then installs mise and the Rex server, runs
 `script/reconcile` and `script/verify`. Language runtimes are not installed
 globally on Linux; projects bring their own through mise. The Rex server is
 installed but not started; starting it is part of the sandbox setup.
+
+## Docker sandboxes
+
+Agents run in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)
+(`sbx`, a microVM per sandbox), each with the same environment as a Linux
+machine provisioned from this repository, and its own Rex server that the
+Mac's Rex app connects to. Sandboxes are persistent, general purpose (not one
+per project) and independent of the Mac's filesystem: nothing is mounted;
+projects are cloned inside, under `~/workspace`.
+
+```sh
+script/sandbox create dev     # in a terminal: sbx asks to approve credentials
+script/sandbox connect dev    # start it if stopped; refresh the Rex host
+script/sandbox update dev     # script/update inside the sandbox
+sbx stop dev                  # stop; sessions are restored at the next start
+script/sandbox rm dev         # delete the sandbox and everything in it
+```
+
+`sbx ls`, `sbx exec -it dev bash -l` (a shell without Rex) and the other `sbx`
+commands work as usual. Options after the name in `create` go to `sbx create`
+(`--memory 16g`, `--cpus 8`); `--ref BRANCH` provisions from another branch.
+
+**Create.** sbx builds the kit in `sandbox/` and starts the VM. The kit's
+install hook clones this repository (from GitHub, so only pushed commits)
+to `~/.dev-setup` and runs `sandbox/bootstrap`: the `sandbox` rcm tag, the
+ordinary `script/bootstrap` for Linux, Rex's agent hooks for Claude Code and
+Codex, and Neovim plugins at the commits in `lazy-lock.json`. `~/.gitconfig`
+is left to sbx, which writes its own settings there; shells read the managed
+Git configuration through `GIT_CONFIG_GLOBAL`. Creating takes about four
+minutes.
+
+**Start.** On every start the kit's startup hook runs `sandbox/startup`,
+which starts the Rex server with the sandbox's environment. The server
+listens on its Unix socket and, without authentication, on port 7297, which
+sbx publishes only on the Mac's loopback interface. `script/sandbox connect`
+pins that publication to a fixed port (47300-47399, kept across restarts)
+and registers it as the Rex host `sbx-NAME`.
+
+**Stop and remove.** `sbx stop` ends every process in the sandbox; the files,
+installed tools and Rex sessions stay, and Rex restores the sessions (layout,
+directories, fresh shells) at the next start. `script/sandbox rm` deletes the
+sandbox, including uncommitted work in it, and its Rex host.
+
+### Rex
+
+Open `sbx-NAME` in the Rex app, or use `rex -S sbx-NAME ...` on the Mac.
+Inside a sandbox, `rex` and the agents talk to the sandbox's own server.
+
+- **Keep the Rex app's Remote Control off** (Settings > General). With it on,
+  any process in a connected sandbox can run actions in the Mac app, such as
+  changing the command local terminals start with or opening URLs. Key
+  bindings don't need it: they run on the Mac's server and reach sandbox
+  sessions through it (`dotfiles/config/rex/lib/server.lua`).
+- `Cmd-j` in a sandbox session lists and creates sessions in the sandbox, but
+  the app can't switch to a sandbox session by ID: pick it in the sidebar.
+- Sessions are named after their project directory (`Cmd-j`); agents rename
+  theirs after their task (two to four hyphenated words), so the sidebar
+  shows both kinds side by side.
+
+### Credentials and network
+
+Credentials stay on the Mac. sbx injects them into requests at its proxy,
+and the sandbox only sees placeholders:
+
+```sh
+sbx secret set github --command 'gh auth token'   # GitHub (see TODO.md)
+sbx secret set openai --oauth                      # Codex (ChatGPT sign-in)
+```
+
+Claude Code and Codex can also sign in with OAuth inside a sandbox; sbx
+keeps the tokens. sbx asks which credentials a sandbox may use when it is
+created interactively. No SSH keys or agent are forwarded.
+
+The network policy is sbx's Balanced policy plus the hosts in `kit.yaml`
+(GitHub, Debian, mise, Rex, Anthropic, OpenAI, and oMLX on the Mac). Allow
+more per sandbox with `sbx policy allow network --sandbox NAME HOST:PORT`; a
+service on the Mac's loopback is `localhost:PORT` in a rule and
+`host.docker.internal:PORT` inside the sandbox. opencode reaches oMLX that
+way: `sandbox/opencode.json` (through `OPENCODE_CONFIG`) overrides only its
+address. opencode keeps a background service (`opencode serve --service`);
+stop it after changing its configuration.
 
 ## Migrating from ~/.dotfiles
 

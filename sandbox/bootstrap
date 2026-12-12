@@ -1,0 +1,72 @@
+#!/bin/bash
+# Provision a Docker sandbox created from the dev-setup kit (sandbox/kit.yaml).
+# The kit's install hook runs this once, as the agent user, right after
+# cloning this repository to ~/.dev-setup inside the sandbox. Safe to run
+# again by hand.
+#
+# Adds the sandbox rcm tag, runs the ordinary Linux bootstrap
+# (script/bootstrap) and installs Rex's agent integration for Claude Code and
+# Codex. It does not start services: the install hook runs before the sandbox
+# has its runtime environment (credentials, sandbox identity), so the kit's
+# startup hook runs sandbox/startup afterwards, on every start.
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os linux
+
+# rcm: the sandbox tag, and no ~/.gitconfig link. sbx writes Git settings for
+# bind-mounted workspaces into ~/.gitconfig when it creates the sandbox, and
+# would write them through the link into this repository. The file stays
+# sbx's; Git reads the managed configuration through GIT_CONFIG_GLOBAL
+# (dotfiles/bash_env).
+rcrc_local="$HOME/.rcrc.local"
+# shellcheck disable=SC2016 # expanded by rcm, which sources the file
+for line in 'TAGS="$TAGS sandbox"' 'EXCLUDES="$EXCLUDES gitconfig"'; do
+  if ! grep -qxF -- "$line" "$rcrc_local" 2>/dev/null; then
+    progress "Adding $line to $rcrc_local"
+    printf '%s\n' "$line" >>"$rcrc_local"
+  fi
+done
+
+# The sandbox image ships its own ~/.bashrc and ~/.bash_profile (a prompt).
+# Keep them, but out of the way of the managed dotfiles. Only the first run
+# moves anything: a file that appears later is reported as a conflict by
+# script/reconcile.
+image_defaults="$HOME/.dev-setup-image-defaults"
+if [[ ! -d "$image_defaults" ]]; then
+  mkdir -p "$image_defaults"
+  for name in .bashrc .bash_profile; do
+    if [[ -f "$HOME/$name" && ! -L "$HOME/$name" ]]; then
+      info "Moving the image's ~/$name to $image_defaults/"
+      mv "$HOME/$name" "$image_defaults/$name"
+    fi
+  done
+fi
+
+"$DEV_SETUP_ROOT/script/bootstrap"
+
+# Rex's skill and session hooks, so agents know they run in Rex, report their
+# status, and can be resumed after a server restart. Agents name the session
+# after their task, as on the Mac. Codex's hook file is linked from
+# dotfiles/codex/hooks.json, which already holds exactly this hook, so the
+# checkout stays clean.
+progress "Setting up Rex for Claude Code and Codex"
+(cd "$HOME" && rex skill setup --agent claude --agent codex --session-naming)
+
+# Neovim plugins at the commits in lazy-lock.json. lazy.nvim's first install
+# takes each plugin's latest commit and rewrites the lock file, which is this
+# repository's (dirtying the checkout, so script/update refuses to run). Undo
+# that rewrite, then check out the locked commits. Only a lock file that was
+# clean before is reset.
+# The kit's install hook has only a minimal PATH; Neovim comes from mise.
+lock="dotfiles/config/nvim/lazy-lock.json"
+PATH="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
+if command -v nvim >/dev/null 2>&1 && git -C "$DEV_SETUP_ROOT" diff --quiet -- "$lock"; then
+  progress "Installing Neovim plugins at the locked commits"
+  nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 || warn "Neovim plugin install failed"
+  git -C "$DEV_SETUP_ROOT" checkout -- "$lock"
+  nvim --headless "+Lazy! restore" +qa >/dev/null 2>&1 || warn "Neovim plugin restore failed"
+  git -C "$DEV_SETUP_ROOT" diff --quiet -- "$lock" || warn "$lock changed; plugins may not match the lock"
+fi
+
+progress "Sandbox provisioned"
+info "The kit's startup hook starts the services (sandbox/startup) when the sandbox starts."

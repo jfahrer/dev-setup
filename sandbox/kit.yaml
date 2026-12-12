@@ -1,0 +1,183 @@
+# syntax=docker/sandbox-kit:3
+#
+# Docker Sandboxes (sbx) kit for this development environment: a persistent,
+# general-purpose Linux development machine rather than a single-agent sandbox.
+#
+# The kit only distributes and starts the environment. Everything that is
+# installed comes from the dev-setup repository itself: the install hook clones
+# it to ~/.dev-setup inside the sandbox and runs sandbox/bootstrap, which runs
+# the same script/bootstrap as any other Linux machine. Tool versions are those
+# of mise.lock in that checkout, never of this file.
+#
+# Create and connect from the Mac with script/sandbox (see README.md).
+schemaVersion: "3"
+kind: workload
+displayName: dev-setup
+description: Personal development environment (Bash, mise toolchain, Neovim, Rex server, Leaf, Claude Code, Codex)
+sourceUrl: https://github.com/jfahrer/dev-setup
+licenses: [MIT]
+
+args:
+  repo:
+    default: https://github.com/jfahrer/dev-setup.git
+    pattern: '^[A-Za-z0-9@:/._~+-]+$'
+    description: Git URL the sandbox clones the dev-setup repository from
+  ref:
+    default: main
+    pattern: '^[A-Za-z0-9._/-]+$'
+    description: Branch of the dev-setup repository to check out
+
+capabilities:
+  # The host launches the workload (bash -l from the base image) and honors
+  # the image's agent user.
+  - type: com.docker.sandbox/sbx@1
+
+  # A development machine, not an agent run: keep running after the last
+  # client disconnects, so Rex sessions and agents survive. `sbx stop` still
+  # stops it.
+  - type: com.docker.sandbox/long-running@1
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Clone dev-setup and provision the environment
+          user: agent
+          command: |
+            set -eu
+            if [ ! -d "$HOME/.dev-setup/.git" ]; then
+              git clone --branch '${{ kit.args.ref }}' '${{ kit.args.repo }}' "$HOME/.dev-setup"
+            fi
+            exec "$HOME/.dev-setup/sandbox/bootstrap"
+      startup:
+        # Never fails: a failing startup hook would keep the sandbox from
+        # starting, and with it every way to repair it.
+        - description: Start the services of the environment (Rex server)
+          user: agent
+          command: |
+            "$HOME/.dev-setup/sandbox/startup" ||
+              echo "warning: sandbox services did not start; run ~/.dev-setup/sandbox/startup" >&2
+            exit 0
+
+  # The Rex server's HTTP listener. sbx publishes it on the Mac's loopback
+  # only; script/sandbox registers it with the Mac's Rex client.
+  - type: com.docker.sandbox/port@1
+    config:
+      name: rex
+      container: 7297
+
+  # Credentials stay on the Mac: the sbx proxy adds them to matching requests
+  # and the sandbox only sees placeholders. Bind them on the Mac with
+  # `sbx secret set` (README.md). The entries mirror Docker's claude and codex
+  # kits.
+  - type: com.docker.sandbox/credential@1
+    name: Anthropic access
+    optional: true
+    description: Claude Code (API key or claude.ai login)
+    config:
+      service: anthropic
+      phase: runtime
+      apiKey:
+        inject:
+          - {domain: api.anthropic.com, header: x-api-key, format: "%s"}
+          - {domain: mcp-proxy.anthropic.com, header: x-api-key, format: "%s"}
+      oauth:
+        tokenEndpoint: {host: platform.claude.com, path: /v1/oauth/token}
+        sentinels:
+          accessToken: sk-ant-oat01-proxy-managed
+          refreshToken: sk-ant-ort01-proxy-managed
+        credentialFile:
+          path: ~/.claude/.credentials.json
+          structure:
+            claudeAiOauth:
+              accessToken: "{{.AccessToken}}"
+              expiresAt: "{{.ExpiresAt}}"
+              refreshToken: "{{.RefreshToken}}"
+              scopes: "{{.Scopes}}"
+            primaryApiKey: "{{.PrimaryApiKey}}"
+
+  - type: com.docker.sandbox/credential@1
+    name: OpenAI access
+    optional: true
+    description: Codex (API key or ChatGPT login)
+    config:
+      service: openai
+      phase: runtime
+      apiKey:
+        name: OPENAI_API_KEY
+        proxyManaged: true
+        inject:
+          - {domain: api.openai.com, header: Authorization, format: "Bearer %s"}
+          - {domain: openai.com, header: Authorization, format: "Bearer %s"}
+          - {domain: chatgpt.com, header: Authorization, format: "Bearer %s"}
+      oauth:
+        tokenEndpoint: {host: auth.openai.com, path: /oauth/token}
+        resourceHosts: [chatgpt.com]
+        sentinels:
+          accessToken: oai-oat01-proxy-managed
+          refreshToken: oai-ort01-proxy-managed
+
+  - type: com.docker.sandbox/credential@1
+    name: GitHub access
+    optional: true
+    description: git push and gh
+    config:
+      service: github
+      phase: runtime
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: api.github.com, header: Authorization, format: "Bearer %s"}
+          - {domain: github.com, scheme: basic, username: x-access-token}
+
+  # What the environment itself needs: the repository, apt, the mise and Rex
+  # package repositories, tool downloads (GitHub releases), and the agents'
+  # APIs. Everything else follows the sandbox policy on the Mac (sbx policy).
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - github.com:443
+          - api.github.com:443
+          - codeload.github.com:443
+          - objects.githubusercontent.com:443
+          - release-assets.githubusercontent.com:443
+          - raw.githubusercontent.com:443
+          - deb.debian.org
+          - dhi.io
+          - mise.jdx.dev:443
+          - mise-versions.jdx.dev:443
+          - pkgs.superlogical.com:443
+          - dl.superlogical.com:443
+      runtime:
+        allow:
+          - github.com:443
+          - api.github.com:443
+          - codeload.github.com:443
+          - objects.githubusercontent.com:443
+          - release-assets.githubusercontent.com:443
+          - raw.githubusercontent.com:443
+          - deb.debian.org
+          - dhi.io
+          - mise.jdx.dev:443
+          - mise-versions.jdx.dev:443
+          - pkgs.superlogical.com:443
+          - dl.superlogical.com:443
+          # Claude Code
+          - api.anthropic.com:443
+          - platform.claude.com:443
+          - claude.ai:443
+          - claude.com:443
+          - downloads.claude.ai:443
+          - mcp-proxy.anthropic.com:443
+          - bridge.claudeusercontent.com:443
+          # Codex
+          - api.openai.com:443
+          - openai.com:443
+          - auth.openai.com:443
+          - chatgpt.com:443
+          - files.openai.com:443
+          # oMLX, the model server on the Mac (opencode's default provider),
+          # at host.docker.internal:8000 through the sbx proxy. (sbx 0.56 does
+          # not support host-port@1, which would map it to 127.0.0.1:8000.)
+          - localhost:8000

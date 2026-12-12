@@ -5,9 +5,17 @@
   - [ ] leaf
 - [ ] dev: setup docker sandboxes
   - [ ] What do I need permanent storage for?
-  - [ ] Rex integration (including skills and hooks)
+  - [x] Rex integration (including skills and hooks)
   - [ ] Session history
-  - [ ] Dotfile mounts
+  - [x] Dotfile mounts (not needed: the kit clones this repository)
+  - [ ] GitHub credential: sandboxes use the Mac's `gh auth token` (full
+        account access, proxy-injected). Replace it with a fine-grained token
+        limited to the repositories agents work on.
+  - [ ] Map oMLX to 127.0.0.1:8000 with host-port@1 once sbx supports it,
+        and drop sandbox/opencode.json
+- [ ] rex: ask Superlogical for Remote Control per host (sandboxes must not
+      drive the Mac app), `session.select` across hosts (Cmd-j can't switch
+      to a sandbox session), and `rex.ui` prompts in the Mac app
 - [ ] dev: setup leaf for agent interactions (https://leaf.dipxsy.app/)
   - [ ] Markdown rendering
   - [ ] Excalidraws
