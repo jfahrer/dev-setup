@@ -1,8 +1,8 @@
 #!/bin/bash
-# Start the services of a dev-setup sandbox. The kit's startup hook runs this
-# on every sandbox start, and sandbox/bootstrap at the end of provisioning.
-# Idempotent: a running service is left alone, so active Rex sessions and the
-# agents in them are never restarted.
+# Start the services of a dev-setup sandbox, and point Codex at the
+# credentials sbx provides. The kit's startup hook runs this on every sandbox
+# start. Idempotent: a running service is left alone, so active Rex sessions
+# and the agents in them are never restarted.
 #
 # Rex server: the sandbox's own server, separate from the Mac's. Besides its
 # local socket ($XDG_RUNTIME_DIR/rex, used by the rex CLI inside the sandbox),
@@ -15,8 +15,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
 require_os linux
 
 REX_PORT=7297
-
-command -v rex >/dev/null 2>&1 || die "rex is not installed; run ~/.dev-setup/sandbox/bootstrap."
 
 # Lifecycle hooks run with almost no environment. Rex terminals need the one
 # sbx gives the sandbox's own processes and `sbx exec` sessions: the network
@@ -33,6 +31,55 @@ sandbox_env+=("HOME=$HOME" "USER=$(id -un)" "LOGNAME=$(id -un)" "SHELL=/bin/bash
 in_sandbox_env() {
   (cd "$HOME" && env -i "${sandbox_env[@]}" REX_AUTOSTART=0 "$@")
 }
+
+sandbox_var() {
+  local var
+  for var in "${sandbox_env[@]}"; do
+    [[ "$var" == "$1="* ]] && printf '%s\n' "${var#*=}" && return
+  done
+  return 0
+}
+
+# Codex: the OpenAI credential sbx injects (sandbox/kit.yaml), as Docker's
+# Codex kit sets it up. Codex never sees a real key. With an API key, auth.json
+# holds a placeholder the proxy replaces; with a ChatGPT sign-in (OAuth),
+# Codex talks to the ChatGPT backend with a sentinel token the proxy swaps.
+# Codex edits config.toml itself, so only the marked blocks are this script's.
+configure_codex() {
+  local mode="$1" dir="$HOME/.codex" config auth tmp
+  config="$dir/config.toml"
+  auth="$dir/auth.json"
+  mkdir -p "$dir"
+  touch "$config"
+  tmp="$(mktemp)"
+  # Drop the blocks this script wrote before, then write them for this mode.
+  awk '/^# >>> sbx /{skip=1} !skip{print} /^# <<< sbx /{skip=0}' "$config" >"$tmp"
+  {
+    if [[ "$mode" == oauth || "$mode" == apikey ]]; then
+      printf '%s\n' '# >>> sbx credentials (sandbox/startup)' 'forced_login_method = "api"'
+      [[ "$mode" == oauth ]] && printf '%s\n' 'model_provider = "sandboxd"'
+      printf '%s\n' '# <<< sbx credentials'
+    fi
+    cat "$tmp"
+    if [[ "$mode" == oauth ]]; then
+      printf '%s\n' '# >>> sbx provider (sandbox/startup)' '[model_providers.sandboxd]' \
+        'name = "Sandbox Proxy"' 'base_url = "https://chatgpt.com/backend-api/codex"' \
+        'experimental_bearer_token = "oai-oat01-proxy-managed"' 'requires_openai_auth = false' \
+        '# <<< sbx provider'
+    fi
+  } >"$config"
+  rm -f "$tmp"
+  local placeholder='{ "OPENAI_API_KEY": "proxy-managed" }'
+  if [[ "$mode" == oauth || "$mode" == apikey ]]; then
+    printf '%s\n' "$placeholder" >"$auth"
+  elif [[ "$(cat "$auth" 2>/dev/null)" == "$placeholder" ]]; then
+    rm -f "$auth"
+  fi
+}
+
+configure_codex "$(sandbox_var SBX_CRED_OPENAI_MODE)"
+
+command -v rex >/dev/null 2>&1 || die "rex is not installed; run ~/.dev-setup/sandbox/bootstrap."
 
 if in_sandbox_env rex server status >/dev/null 2>&1; then
   info "Rex server already running"

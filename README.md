@@ -181,8 +181,10 @@ sbx secret set github --command 'gh auth token'   # GitHub (see TODO.md)
 sbx secret set openai --oauth                      # Codex (ChatGPT sign-in)
 ```
 
-Claude Code and Codex can also sign in with OAuth inside a sandbox; sbx
-keeps the tokens. sbx asks which credentials a sandbox may use when it is
+`sandbox/startup` points Codex at whichever OpenAI credential sbx provides
+(placeholder API key, or the ChatGPT backend with a sentinel token). Claude
+Code signs in inside the sandbox (`/login`); sbx catches the tokens at its
+proxy and leaves placeholders in `~/.claude/.credentials.json`. sbx asks which credentials a sandbox may use when it is
 created interactively. No SSH keys or agent are forwarded.
 
 The network policy is sbx's Balanced policy plus the hosts in `kit.yaml`
