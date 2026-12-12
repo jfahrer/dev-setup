@@ -14,7 +14,7 @@ read_plist_value() {
 
 configure_symbolic_hotkeys() {
   local plist
-  plist="$(mktemp "${TMPDIR:-/tmp}/dev-mac-symbolichotkeys.XXXXXX")"
+  plist="$(mktemp "${TMPDIR:-/tmp}/dev-setup-symbolichotkeys.XXXXXX")"
   defaults export com.apple.symbolichotkeys "$plist"
 
   plutil -replace 'AppleSymbolicHotKeys.64.enabled' -bool true "$plist"

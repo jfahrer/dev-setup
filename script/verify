@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
+DOTFILES_DIR="$REPO_ROOT/dotfiles"
 BASH_IT_DIR="${BASH_IT_DIR:-$HOME/.bash-it}"
 TPM_DIR="${TPM_DIR:-$HOME/.tmux/plugins/tpm}"
 failures=0
@@ -46,11 +46,11 @@ verify_internal_caps_lock() {
 
 if command -v brew >/dev/null 2>&1; then
   ok "Homebrew"
-  if brew bundle check --file "$REPO_ROOT/Brewfile" >/dev/null 2>&1; then
+  if brew bundle check --file "$REPO_ROOT/macos/Brewfile" >/dev/null 2>&1; then
     ok "every Brewfile dependency"
   else
-    fail "one or more Brewfile dependencies (run: brew bundle --file '$REPO_ROOT/Brewfile')"
-    brew bundle check --verbose --file "$REPO_ROOT/Brewfile" || true
+    fail "one or more Brewfile dependencies (run: brew bundle --file '$REPO_ROOT/macos/Brewfile')"
+    brew bundle check --verbose --file "$REPO_ROOT/macos/Brewfile" || true
   fi
 else
   fail "Homebrew"
@@ -78,9 +78,9 @@ else
 fi
 
 bash_it_login_check="$("${brew_bash:-/bin/bash}" -lic \
-  'if [[ -n ${BASH_IT:-} && -r ${BASH_IT}/bash_it.sh ]]; then printf __DEV_MAC_BASH_IT_ACTIVE__; fi' \
+  'if [[ -n ${BASH_IT:-} && -r ${BASH_IT}/bash_it.sh ]]; then printf __DEV_SETUP_BASH_IT_ACTIVE__; fi' \
   2>/dev/null || true)"
-if [[ "$bash_it_login_check" == *"__DEV_MAC_BASH_IT_ACTIVE__"* ]]; then
+if [[ "$bash_it_login_check" == *"__DEV_SETUP_BASH_IT_ACTIVE__"* ]]; then
   ok "Bash-it activation in the login shell"
 else
   fail "Bash-it activation (the dotfiles-managed Bash startup must source \$BASH_IT/bash_it.sh)"
@@ -93,16 +93,16 @@ else
   fail "tmux plugin manager checkout at $TPM_DIR"
 fi
 
-if git -C "$DOTFILES_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  ok "dotfiles Git checkout"
+if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 && [[ -f "$DOTFILES_DIR/rcrc" ]]; then
+  ok "dev-setup Git checkout with dotfiles"
 else
-  fail "dotfiles Git checkout at $DOTFILES_DIR"
+  fail "dev-setup Git checkout with dotfiles at $DOTFILES_DIR"
 fi
 
 linked_dotfile=""
 while IFS= read -r candidate; do
   target="$(readlink "$candidate" 2>/dev/null || true)"
-  if [[ "$target" == "$DOTFILES_DIR"/* || "$target" == *"$(basename "$DOTFILES_DIR")/"* ]]; then
+  if [[ "$target" == "$DOTFILES_DIR"/* ]]; then
     linked_dotfile="$candidate"
     break
   fi
@@ -110,7 +110,7 @@ done < <(find "$HOME" -maxdepth 3 -type l 2>/dev/null)
 if [[ -n "$linked_dotfile" ]]; then
   ok "rcm-managed dotfile link ($linked_dotfile)"
 else
-  fail "a representative symlink into $DOTFILES_DIR (rerun its script/setup)"
+  fail "a representative symlink into $DOTFILES_DIR (see README: Migrating from ~/.dotfiles)"
 fi
 
 mise_config="$HOME/.config/mise/config.toml"
@@ -139,7 +139,7 @@ fi
 if [[ "$dock_ok" == "true" ]]; then
   ok "Brave Browser, Ghostty, and 1Password present and unwanted applications removed from the Dock"
 else
-  fail "Dock cleanup or dockutil (rerun script/macos-defaults)"
+  fail "Dock cleanup or dockutil (rerun macos/defaults)"
 fi
 
 if verify_internal_caps_lock; then
@@ -188,7 +188,7 @@ defaults_ok=true
 if [[ "$defaults_ok" == "true" ]]; then
   ok "required macOS defaults"
 else
-  fail "one or more required macOS defaults (rerun script/macos-defaults)"
+  fail "one or more required macOS defaults (rerun macos/defaults)"
 fi
 
 shortcuts_ok=true

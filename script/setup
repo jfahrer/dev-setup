@@ -1,10 +1,10 @@
 #!/bin/bash
 set +ex
 
-cd "$(dirname $0)/.." > /dev/null
+cd "$(dirname "$0")/.." > /dev/null
 
-export RCRC=$(pwd)/rcrc
+export RCRC="$(pwd)/dotfiles/rcrc"
 
 rcup -vf
 
-"$(pwd)/script/theme-sync"
+"$(pwd)/macos/theme-sync"

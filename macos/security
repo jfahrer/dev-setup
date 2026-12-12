@@ -41,7 +41,7 @@ fi
 if [[ -z "${RECOVERY_CONTACT:-}" ]]; then
   progress "Setting the login-window recovery message"
   if [[ ! -r /dev/tty ]]; then
-    printf '%s\n' "error: set RECOVERY_CONTACT and rerun script/security." >&2
+    printf '%s\n' "error: set RECOVERY_CONTACT and rerun macos/security." >&2
     exit 1
   fi
   read -r -p "Recovery contact (email or phone; it will be shown at login): " RECOVERY_CONTACT </dev/tty
@@ -68,7 +68,7 @@ if [[ "$filevault_status" == *"FileVault is Off"* ]]; then
     exit 1
   fi
   mkdir -p "$HOME/Desktop"
-  plist_file="$(mktemp -t dev-mac-filevault)"
+  plist_file="$(mktemp -t dev-setup-filevault)"
   chmod 600 "$plist_file"
   trap 'rm -f "$plist_file"' EXIT
   # The invoking user owns this private temporary file; sudo is needed only by

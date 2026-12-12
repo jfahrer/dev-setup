@@ -3,7 +3,7 @@
 # dark-notify runs `~/bin/theme sync` whenever macOS switches (and once at login),
 # which updates nvim, opencode, codex and the other tools. Safe to run again.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 
 label=local.theme-sync
 plist="$HOME/Library/LaunchAgents/$label.plist"

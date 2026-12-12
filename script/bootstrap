@@ -4,8 +4,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null && pwd)"
-DOTFILES_REPO_URL="${DOTFILES_REPO_URL:-https://github.com/jfahrer/dotfiles}"
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
 BASH_IT_REPO_URL="${BASH_IT_REPO_URL:-https://github.com/Bash-it/bash-it.git}"
 BASH_IT_DIR="${BASH_IT_DIR:-$HOME/.bash-it}"
 TPM_REPO_URL="${TPM_REPO_URL:-https://github.com/tmux-plugins/tpm.git}"
@@ -16,7 +14,7 @@ progress() {
 }
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-  printf '%s\n' "error: dev-mac supports macOS only." >&2
+  printf '%s\n' "error: script/bootstrap currently supports macOS only." >&2
   exit 1
 fi
 
@@ -59,7 +57,7 @@ fi
 eval "$(brew shellenv)"
 
 progress "Installing Brewfile dependencies"
-brew bundle --file "$REPO_ROOT/Brewfile"
+brew bundle --file "$REPO_ROOT/macos/Brewfile"
 
 brew_bash="$(brew --prefix)/bin/bash"
 if [[ ! -x "$brew_bash" ]]; then
@@ -129,27 +127,8 @@ if [[ ! -x "$TPM_DIR/bin/install_plugins" ]]; then
   exit 1
 fi
 
-if [[ -e "$DOTFILES_DIR" ]]; then
-  if ! git -C "$DOTFILES_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    printf 'error: %s exists but is not a Git checkout; leaving it untouched.\n' "$DOTFILES_DIR" >&2
-    exit 1
-  fi
-  progress "Using existing dotfiles checkout at $DOTFILES_DIR"
-  if [[ -n "$(git -C "$DOTFILES_DIR" status --porcelain)" ]]; then
-    printf '%s\n' "Dotfiles contain local changes; they will be preserved."
-  fi
-else
-  progress "Cloning dotfiles into $DOTFILES_DIR"
-  git clone "$DOTFILES_REPO_URL" "$DOTFILES_DIR"
-fi
-
-if [[ ! -x "$DOTFILES_DIR/script/setup" ]]; then
-  printf 'error: expected executable %s/script/setup; leaving the checkout untouched.\n' "$DOTFILES_DIR" >&2
-  exit 1
-fi
-
 progress "Applying dotfiles"
-"$DOTFILES_DIR/script/setup"
+"$SCRIPT_DIR/setup"
 
 progress "Installing tmux plugins"
 "$TPM_DIR/bin/install_plugins"
@@ -157,8 +136,8 @@ progress "Installing tmux plugins"
 progress "Installing tools declared in mise configuration"
 mise install
 
-"$SCRIPT_DIR/security"
-"$SCRIPT_DIR/macos-defaults"
+"$REPO_ROOT/macos/security"
+"$REPO_ROOT/macos/defaults"
 
 progress "Installing available macOS updates (the Mac will not restart automatically)"
 update_output="$(sudo softwareupdate --install --all --agree-to-license 2>&1)" || {
@@ -173,4 +152,4 @@ fi
 "$SCRIPT_DIR/verify"
 
 progress "Bootstrap complete"
-printf 'Finish the manual checklist in %s/MANUAL.md\n' "$REPO_ROOT"
+printf 'Finish the manual checklist in %s/macos/MANUAL.md\n' "$REPO_ROOT"

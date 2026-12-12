@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-REPO_URL="${DEV_MAC_REPO_URL:-https://github.com/jfahrer/dev-mac.git}"
-INSTALL_DIR="${DEV_MAC_DIR:-$HOME/.dev-mac}"
+REPO_URL="${DEV_SETUP_REPO_URL:-https://github.com/jfahrer/dev-setup.git}"
+INSTALL_DIR="${DEV_SETUP_DIR:-$HOME/.dev-setup}"
 
 progress() {
   printf '\n==> %s\n' "$*"
@@ -28,7 +28,7 @@ if [[ -e "$INSTALL_DIR" ]]; then
     printf '%s\n' "Local changes detected; they will be preserved."
   fi
 else
-  progress "Cloning dev-mac into $INSTALL_DIR"
+  progress "Cloning dev-setup into $INSTALL_DIR"
   git clone "$REPO_URL" "$INSTALL_DIR"
 fi
 

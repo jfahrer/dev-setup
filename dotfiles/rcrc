@@ -1,4 +1,4 @@
-EXCLUDES="README.md CHEATSHEET.md LICENSE script/* launchd/* TODO.md"
-DOTFILES_DIRS="~/.dotfiles"
+EXCLUDES="README.md LICENSE"
+DOTFILES_DIRS="~/.dev-setup/dotfiles"
 UNDOTTED=bin
 SYMLINK_DIRS="nvim rex"
