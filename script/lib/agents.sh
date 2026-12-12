@@ -2,7 +2,8 @@
 # reconcile so they follow the locked tool versions:
 #
 # - Rex's skill and session hooks for Claude Code and Codex (agents know they
-#   run in Rex, report their status, can be resumed, name their session);
+#   run in Rex, report their status, and can be resumed). Agents don't rename
+#   their session: sessions are named after their directory or worktree;
 # - Leaf's plan-review hooks and skills (plans open in Leaf before an agent
 #   builds) for the agents it finds;
 # - Leaf's Rex plugin (command palette actions), written outside this
@@ -85,7 +86,7 @@ agents_leaf_use_shim() {
 agents_apply() {
   local leaf
   if command -v rex >/dev/null 2>&1; then
-    agents_run rex skill setup --agent claude --agent codex --session-naming
+    agents_run rex skill setup --agent claude --agent codex --session-naming=false
   else
     warn "rex is not installed; skipping Rex's agent setup."
   fi

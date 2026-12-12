@@ -169,9 +169,9 @@ agents talk to the sandbox's own server.
   sessions through it (`dotfiles/config/rex/lib/server.lua`).
 - `Cmd-j` in a sandbox session lists and creates sessions in the sandbox, but
   the app can't switch to a sandbox session by ID: pick it in the sidebar.
-- Sessions are named after their project directory (`Cmd-j`); agents rename
-  theirs after their task (two to four hyphenated words), so the sidebar
-  shows both kinds side by side.
+- Sessions are named after their project directory, or `<repo>/<branch>` for
+  a worktree (`Cmd-j`). Agents don't rename them (`rex skill setup
+  --session-naming=false`), so `Cmd-j` finds a directory's session again.
 
 ### Credentials and network
 
