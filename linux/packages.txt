@@ -1,0 +1,46 @@
+# Foundational Debian/Ubuntu packages, installed with apt by linux/bootstrap.
+#
+# Only the machine foundation belongs here: the shell, Git, certificates,
+# libraries and build dependencies. Portable development tools come from mise
+# (dotfiles/config/mise/config.toml) so their versions do not depend on the
+# distribution. mise and Rex come from their vendors' apt repositories, which
+# linux/bootstrap adds.
+#
+# One package per line. "a|b" installs the first name the distribution knows,
+# for packages renamed between releases.
+
+# Shell and core utilities
+bash
+bash-completion
+ca-certificates
+curl
+file
+git
+gnupg
+less
+locales
+man-db
+openssh-client
+procps
+rcm
+sudo
+tree
+unzip
+xz-utils
+zstd
+
+# Build dependencies for language runtimes and native extensions
+build-essential
+libffi-dev
+libreadline-dev
+libssl-dev
+libyaml-dev
+pkg-config
+zlib1g-dev
+
+# Shared libraries required by mise-managed tools
+# leaf: audio playback
+libasound2t64|libasound2
+
+# Clients
+postgresql-client

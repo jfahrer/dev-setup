@@ -1,9 +1,40 @@
+# Shared global toolchain for every machine (macOS and Linux sandboxes).
+#
+# Versions stay loose here; the exact approved versions live in mise.lock next
+# to this file (written through the rcm symlink into the repository). Approve
+# new versions with script/upgrade on the Mac and commit the lockfile diff;
+# every machine then installs exactly those versions with script/reconcile.
+#
+# Language runtimes are not part of this shared set. On macOS they come from
+# conf.d/runtimes.toml (dotfiles/tag-macos); elsewhere projects declare their
+# own in mise.toml or .ruby-version/.node-version.
+#
+# Tools must not depend on a mise runtime, so binary backends are preferred
+# (codex, for example, defaults to the npm backend in mise's registry).
+
 [tools]
-go = "latest"
-node = "latest"
-ruby = "latest"
+"aqua:neovim/neovim" = "latest"
+ripgrep = "latest"
+fd = "latest"
+fzf = "latest"
+gh = "latest"
+lazygit = "latest"
+jq = "latest"
+shellcheck = "latest"
+difftastic = "latest"
+
+# Coding agents and review tooling
+claude = "latest"
+"aqua:openai/codex" = "latest"
+opencode = "latest"
+"github:DeepanshuMishraa/leaf" = "latest"
+
+[env]
+# Versions are approved through mise.lock; Claude Code must not replace itself.
+DISABLE_AUTOUPDATER = "1"
 
 [settings]
+lockfile = true
 idiomatic_version_file_enable_tools = ["node", "ruby"]
 
 [settings.ruby]

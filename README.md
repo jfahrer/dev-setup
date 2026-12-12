@@ -179,6 +179,30 @@ contain a checkout, or restart the Mac.
 - `LEGACY_DOTFILES_DIR` changes the checkout `script/migrate-dotfiles` migrates
   from (default `~/.dotfiles`).
 
+## Package management
+
+| Source | Responsible for | Defined in |
+| --- | --- | --- |
+| mise | Portable development tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, Claude Code, Codex, opencode, Leaf | `dotfiles/config/mise/config.toml`, versions in `dotfiles/config/mise/mise.lock` |
+| mise (macOS only) | Global language runtimes: Go, Node, Ruby | `dotfiles/tag-macos/config/mise/conf.d/runtimes.toml` |
+| Homebrew | macOS applications, macOS utilities, foundational shell tools, Docker/Rex host components, bootstrap dependencies (mise, rcm) | `macos/Brewfile` |
+| apt | Linux foundation: Bash, Git, certificates, libraries, build dependencies | `linux/packages.txt` |
+| Vendor apt repositories | mise and the Rex server on Linux | `linux/bootstrap` |
+
+The shared mise configuration keeps versions loose (`latest`). The exact
+approved versions, with checksums for macOS arm64 and Linux x64/arm64, are
+recorded in `mise.lock`. `mise.lock` is linked into `~/.config/mise/`, so
+mise writes it straight into this repository.
+
+Language runtimes are global only on the Mac. Elsewhere, projects declare
+them in their own `mise.toml`, `.ruby-version`, or `.node-version`. Project
+versions always take precedence over the global ones.
+
+Tools in the shared set must run without a mise runtime, so binary backends
+are used (`aqua:openai/codex` rather than mise's npm default). Claude Code's
+self-updater is disabled through mise's `[env]`, and opencode's through its
+config. Their versions change only through the lockfile.
+
 ## Project environment variables
 
 Put project-specific variables in a `mise.local.toml` at the project root

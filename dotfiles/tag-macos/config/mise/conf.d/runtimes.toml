@@ -1,0 +1,6 @@
+# Global language runtimes for the Mac only. Sandboxes and other Linux
+# machines get runtimes from each project's own mise configuration.
+[tools]
+go = "latest"
+node = "latest"
+ruby = "latest"
