@@ -68,9 +68,14 @@ home="$(new_home)"
 reconcile_in "$home" dotfiles >/dev/null 2>&1
 ln -s "$ROOT/dotfiles/bin/removed-script" "$home/bin/removed-script"
 ln -s /nonexistent/elsewhere "$home/bin/foreign-dangling"
+# A whole dotfiles/NAME/ directory that was removed leaves ~/.NAME behind.
+mkdir -p "$home/.removed-tool"
+ln -s "$ROOT/dotfiles/removed-tool/config.json" "$home/.removed-tool/config.json"
 assert_status "reconcile succeeds with stale links" 0 reconcile_in "$home" dotfiles
 assert_eq "a dangling link into dotfiles/ is removed" "absent" \
   "$([[ -L "$home/bin/removed-script" ]] && echo present || echo absent)"
+assert_eq "a dangling link left by a removed directory is removed" "absent" \
+  "$([[ -L "$home/.removed-tool/config.json" ]] && echo present || echo absent)"
 assert_eq "a dangling link elsewhere is kept" "/nonexistent/elsewhere" "$(readlink "$home/bin/foreign-dangling")"
 
 echo "# legacy installations"

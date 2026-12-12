@@ -17,7 +17,10 @@ dotfiles_mapping() {
 }
 
 # Classify every managed destination, and find dangling links into this
-# repository that rcm no longer manages (left behind when a file moves).
+# repository that rcm no longer manages (left behind when a file moves). They
+# are looked for in the home directory, its hidden directories (where a
+# removed dotfiles/NAME/ directory left its links), and every directory that
+# holds a managed link.
 dotfiles_plan() {
   local mapping dest src current dir link
   DOTFILES_OK=0 DOTFILES_MISSING=() DOTFILES_CONFLICTS=() DOTFILES_STALE=()
@@ -54,6 +57,7 @@ dotfiles_plan() {
   done < <({
     printf '%s\n' "$HOME"
     while IFS= read -r line; do dirname "${line%%:*}"; done <<<"$mapping"
+    find "$HOME" -mindepth 1 -maxdepth 1 -name '.*' -type d 2>/dev/null
   } | sort -u)
 }
 
