@@ -34,7 +34,9 @@ opencode = "latest"
 DISABLE_AUTOUPDATER = "1"
 
 [settings]
-lockfile = true
+# lockfile stays unset: mise then reads and updates the global mise.lock, which
+# exists, but creates no lockfile in projects that don't have one. (true would
+# drop an untracked mise.lock into every repository with a mise.toml.)
 idiomatic_version_file_enable_tools = ["node", "ruby"]
 
 [settings.ruby]
