@@ -1,17 +1,17 @@
--- Migrated from ~/.tmux.conf (prefix ctrl+space) and ~/.config/ghostty/config.
+-- Bindings migrated from the former tmux config (prefix ctrl+space) and Ghostty.
 -- Keys and actions live here; the helpers behind them are in lib/.
 local tabs = require("lib.tabs")
 local panes = require("lib.panes")
 local theme = require("lib.theme")
 local sessions = require("lib.sessions")
 
--- ~/.tmux.conf:9 bind-key -r C-Space send-prefix
+-- Prefix twice sends ctrl+space through to the program.
 rex.bind("ctrl+space>ctrl+space", "pane.send_key", { key = "ctrl+space" })
 
 -- Tabs, kept inside the current session like tmux windows (client.tab.next/previous
 -- run on into other sessions).
 
--- ~/.tmux.conf:37-40 next/previous window, wrapping around.
+-- Next/previous tab, wrapping around.
 rex.action({
 	name = "tab_next_in_session",
 	title = "Next Tab in Session",
@@ -117,7 +117,7 @@ rex.action({
 	end,
 })
 
--- Focus, move, resize (~/.tmux.conf:112-124 smart-splits, no prefix). When nvim is the
+-- Focus, move, resize (smart-splits style, no prefix). When nvim is the
 -- focused program, ctrl/alt+h/j/k/l go to nvim, and smart-splits.nvim hands them back
 -- at the edge of nvim's own windows through the pane_focus / pane_resize_border
 -- actions below (~/.config/nvim/lua/smart-splits/mux/rex.lua).
@@ -140,7 +140,7 @@ for key, dir in pairs(DIRS) do
 	end)
 end
 
--- ~/.tmux.conf:87 break-pane -d
+-- Like tmux's break-pane -d.
 rex.bind("cmd+b", "pane.move_to_new_tab")
 
 rex.action({
