@@ -115,9 +115,11 @@ installed but not started; starting it is part of the sandbox setup.
 Agents run in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)
 (`sbx`, a microVM per sandbox), each with the same environment as a Linux
 machine provisioned from this repository, and its own Rex server that the
-Mac's Rex app connects to. Sandboxes are persistent, general purpose (not one
-per project) and independent of the Mac's filesystem: nothing is mounted;
-projects are cloned inside, under `~/workspace`.
+Mac's Rex app connects to. Create one persistent sandbox per project or
+repository, and dedicated ones for work that needs stronger isolation. A
+sandbox is a general-purpose development machine, not tied to one agent, and
+independent of the Mac's filesystem: nothing is mounted; repositories are
+cloned inside, under `~/workspace`.
 
 ```sh
 script/sandbox create dev     # in a terminal: sbx asks to approve credentials
