@@ -20,44 +20,29 @@ linked into the home directory by `script/setup` (see the
 `C-d` | Delete letter forward | Built in
 `M-d` | Delete word forward | Built in
 
-## Tmux
-`prefix d` | Detach from session
-`prefix J` | List sessions to jump to
-`prefix K` | List dirs in HOME and workspace to start a new session
+## Rex
+Configured in `config/rex/init.lua`. `C-Space` is the prefix.
 
-`prefix k` / `prefix C-k` | Previous window
-`prefix j` / `prefix C-j` | Previous window
-`prefix v` | Vertical split
-`prefix n` / `prefix C-n` | Horizontal split
-`prefix x` | Close pane
-`prefix c` | New window
-`prefix X` | Close window
+`C-Space j` / `C-Space k` | Next / previous tab in the session
+`C-Space 1-9` | Go to tab
+`C-Space l` | Last tab
+`C-Space t` | Toggle light/dark theme
+`Cmd-Enter` | Split (down first, right when the pane is very wide)
+`Cmd-i` / `Cmd-o` | Split down / right
+`Cmd-Shift-o` | Rotate the split
+`Cmd-Shift-i` | Open or focus the runner pane
+`Cmd-'` | Runner zoomed; again to go back
+`C-h/j/k/l` | Focus pane (passes through to nvim)
+`M-h/j/k/l` | Resize pane (passes through to nvim)
+`Cmd-Shift-h/j/k/l` | Move pane
+`Cmd-b` | Move pane to a new tab
+`Cmd-f` | Search in copy mode
+`Cmd-j` | Open a session for a directory
+`Cmd-[` / `Cmd-]` | Previous / next session
 
-`prefix b` | Break current pane into a new window
-`prefix C-b` | Break current pane into a session
-`prefix B` | Move pain via choose-tree
-`prefix m` | Join pane from window
-`prefix M` | Join pane from choose tree
-`prefix s` | Swap pane 
-`prefix S` | Swap pane via choose-tree
-`prefix w` | Choose tree
+## Neovim tests (vim-test)
+Inside Rex, tests run in the tab's runner pane; elsewhere in a terminal split.
 
-`prefix l` / `prefix C-l` | Last window
-`prefix L` | Last session
-`prefix ;` / `prefix C-;` | Last pane
-`prefix '` / `prefix C-'` | Copy mode
-`C-h/k/k/l` | Navigation
-`M-h/k/k/l` | Resizing
-`prefix i` | Synchronize panes
-
-`prefix N` | Jump to last notification
-`prefix H` | List notifications
-
-Layout
-`prefix z` | List dirs in workspace to start a new session
-`prefix q` | Show pane numbers
-`prefix y` | Swap panes
-`prefix <Space>` | Next layout
-`prefix M-<1-5>` | Choose a layout (3 is large on on the top)
-`prefix {` | Move pane left
-`prefix }` | Move pane right
+`;;` | Run last test
+`;f` / `;d` / `;s` | Run file / nearest / suite
+`;r` | Open or focus the runner

@@ -105,7 +105,7 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
 
 `brew bundle` installs the formulae and casks declared in `macos/Brewfile`.
 
-### Shell, dotfiles, tmux, and language tools
+### Shell, dotfiles, and language tools
 
 - After the formulae are installed, it registers the Homebrew `bash` in
   `/etc/shells` (using `sudo`, without duplicating an existing entry) and
@@ -114,12 +114,9 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
 - Clones Bash-it to `~/.bash-it` with a shallow checkout. An existing checkout
   and any local changes in it are preserved.
 - Runs `script/setup`, which runs `rcup` with `dotfiles/rcrc` to link the
-  shell, Git, editor, tmux, Ghostty, Rex, mise, Neovim, opencode, and other
+  shell, Git, editor, Ghostty, Rex, mise, Neovim, opencode, and other
   configuration into the home directory, then installs the theme-sync launchd
   agent.
-- Clones tmux plugin manager to `~/.tmux/plugins/tpm` and runs its
-  `install_plugins` command. This installs the plugins declared by the
-  dotfiles-managed `.tmux.conf`.
 - Runs `mise install` using the dotfiles-managed global configuration.
 
 ### Security (`macos/security`)
@@ -161,7 +158,7 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
 ### Verification and reruns
 
 At the end, `script/verify` checks Homebrew dependencies, the login shell,
-Bash-it, TPM, dotfile links into this checkout, mise discovery, Dock contents,
+Bash-it, dotfile links into this checkout, mise discovery, Dock contents,
 Caps Lock mapping, security settings, FileVault, macOS defaults, symbolic
 shortcuts, and pending software updates. Verification does not repair failed
 outcomes; it reports them and exits unsuccessfully.
@@ -177,8 +174,6 @@ contain a checkout, or restart the Mac.
   assumes `~/.dev-setup`; adjust it when using another location.
 - `BASH_IT_REPO_URL` changes the Bash-it clone URL.
 - `BASH_IT_DIR` changes the Bash-it checkout location.
-- `TPM_REPO_URL` changes the tmux plugin manager clone URL.
-- `TPM_DIR` changes the tmux plugin manager checkout location.
 - `RECOVERY_CONTACT` supplies the email address or phone shown at login. If it
   is omitted, the security script prompts for it. Never commit the value here.
 - `LEGACY_DOTFILES_DIR` changes the checkout `script/migrate-dotfiles` migrates
