@@ -1,0 +1,66 @@
+[user]
+	email = julian@fahrer.net
+	name = Julian Fahrer
+	initials = jf
+[core]
+	editor = nvim
+	excludesfile = ~/.gitignore
+	pager = less -FXRS -x2
+[push]
+	default = simple
+	autoSetupRemote = true
+[alias]
+	a = add
+	aa = add --all
+	ap = add --patch
+	b = checkout -b
+	branches = for-each-ref --sort=-committerdate --format=\"%(color:blue)%(authordate:relative)\t%(color:red)%(authorname)\t%(color:white)%(color:bold)%(refname:short)\" refs/remotes
+	ci = commit -v
+	co = checkout
+	cob = !git recent | fzf | xargs -r git checkout
+	cp = git cherry-pick
+	d = diff
+	dc = diff --cached
+	dt = -c diff.external=difft diff
+	dct = -c diff.external=difft diff --cached
+	fixup = commit --amend -C HEAD
+	fp = push --force-with-lease
+	g = log --pretty=format:\"%h %an - %s\" --graph
+	lc = log ORIG_HEAD.. --stat --no-merges
+	lgo = !git log --color=always --pretty=format:'%C(yellow)%h%Creset %ad %s (%an)' --date=short
+	ol = log --format=\"%C(yellow)%h%Creset %C(cyan)%aN%Creset\t%s\"
+	recent = !git for-each-ref --sort=-committerdate --format='%(refname:short)' refs/heads/ | head -n 100
+	stat = !git diff --stat $(git merge-base HEAD \"main\")
+	t = track-branch
+	w = whatchanged
+	uncommit = reset --soft HEAD^
+	r = rebase
+	rma = rebase master
+	ra = rebase --abort
+	rc = rebase --continue
+	cb = rev-parse --abbrev-ref HEAD
+  slist = !git stash list | cut -f 1 -d ':' | fzf --preview 'git stash show -p {}' | xargs -r git stash pop
+[hub]
+	protocol = https
+[autosetup]
+	rebase = true
+[branch]
+	autosetuprebase = remote
+	autosetupmerge = true
+	mergeoptions = --no-commit --no-ff
+[color]
+	branch = auto
+	diff = auto
+	interactive = auto
+	status = auto
+	ui = true
+[pull]
+	default = simple
+[credentials]
+	helper = osxkeychain
+[init]
+	defaultBranch = main
+[diff]
+  colorMoved = zebra
+[include]
+	path = ~/.gitconfig.local

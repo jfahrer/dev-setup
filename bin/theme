@@ -1,0 +1,252 @@
+#!/bin/bash
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+STATE_FILE="$STATE_DIR/mode"
+OPENCODE_STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/opencode/kv.json"
+CODEX_CONFIG_FILE="${CODEX_CONFIG_FILE:-$HOME/.codex/config.toml}"
+GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+GHOSTTY_THEME_FILE="$GHOSTTY_DIR/generated-theme"
+
+normalize_mode() {
+  case "${1:-}" in
+  light)
+    printf 'light\n'
+    ;;
+  dark)
+    printf 'dark\n'
+    ;;
+  *)
+    return 1
+    ;;
+  esac
+}
+
+write_state() {
+  mkdir -p "$STATE_DIR"
+  printf '%s\n' "$1" >"$STATE_FILE"
+}
+
+variant_for_mode() {
+  if [ "$1" = "light" ]; then
+    printf 'day\n'
+  else
+    printf 'night\n'
+  fi
+}
+
+# The mode follows macOS's appearance (System Settings > Appearance).
+current_mode() {
+  if defaults read -g AppleInterfaceStyle 2>/dev/null | grep -qi dark; then
+    printf 'dark\n'
+  else
+    printf 'light\n'
+  fi
+}
+
+# Switch macOS itself; dark-notify then runs "theme sync" to update the tools.
+set_macos_mode() {
+  local dark=false
+
+  [ "$1" = "dark" ] && dark=true
+  osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $dark" >/dev/null
+}
+
+write_ghostty_theme() {
+  mkdir -p "$GHOSTTY_DIR"
+  cat >"$GHOSTTY_THEME_FILE" <<EOF
+# Managed by theme helper.
+theme = TokyoNight $1
+EOF
+}
+
+sync_opencode_state() {
+  local mode="$1"
+
+  if [ ! -f "$OPENCODE_STATE_FILE" ]; then
+    return
+  fi
+
+  sed -i '' -E "s/(\"theme_mode_lock\"[[:space:]]*:[[:space:]]*\")[^\"]*(\")/\\1$mode\\2/; s/(\"theme_mode\"[[:space:]]*:[[:space:]]*\")[^\"]*(\")/\\1$mode\\2/" "$OPENCODE_STATE_FILE"
+}
+
+sync_codex_theme() {
+  local mode="$1"
+  local theme
+
+  if [ ! -f "$CODEX_CONFIG_FILE" ]; then
+    return
+  fi
+
+  theme="$(codex_theme_name "$mode")"
+  THEME="$theme" perl -0pi -e '
+    my $theme = $ENV{THEME};
+    s{
+      (^\[tui\]\n)
+      (.*?)
+      (?=^\[|\z)
+    }{
+      my ($header, $body) = ($1, $2);
+      if ($body =~ s/^\s*theme\s*=.*$/theme = "$theme"/m) {
+        $header . $body
+      } else {
+        $header . qq(theme = "$theme"\n) . $body
+      }
+    }emsx;
+  ' "$CODEX_CONFIG_FILE"
+}
+
+ghostty_theme_name() {
+  if [ "$1" = "light" ]; then
+    printf 'Day\n'
+  else
+    printf 'Night\n'
+  fi
+}
+
+codex_theme_name() {
+  if [ "$1" = "light" ]; then
+    printf 'catppuccin-latte\n'
+  else
+    printf 'catppuccin-frappe\n'
+  fi
+}
+
+mode_bg_color() {
+  if [ "$1" = "light" ]; then
+    printf '%s\n' '#e1e2e7'
+  else
+    printf '%s\n' '#1a1b26'
+  fi
+}
+
+tmux_running() {
+  command -v tmux >/dev/null 2>&1 && ([ -n "${TMUX:-}" ] || tmux list-sessions >/dev/null 2>&1)
+}
+
+reload_ghostty() {
+  kill -SIGUSR2 $(ps -ef | grep '[g]hostty$' | awk '{print $2}') >/dev/null 2>&1 || true
+}
+
+tmux_theme_file() {
+  local variant="$1"
+  local candidate
+
+  for candidate in \
+    "$HOME/.local/share/config/nvim/lazy/tokyonight.nvim/extras/tmux/tokyonight_${variant}.tmux" \
+    "$HOME/.local/share/nvim/lazy/tokyonight.nvim/extras/tmux/tokyonight_${variant}.tmux"; do
+    if [ -f "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+sync_tmux() {
+  local mode="$1"
+  local variant
+  local theme_file
+  local bg_color
+
+  if ! tmux_running; then
+    return
+  fi
+
+  variant="$(variant_for_mode "$mode")"
+  tmux set-option -gq @theme_mode "$mode" || true
+  tmux set-option -gq @tokyonight_variant "$variant" || true
+
+  theme_file="$(tmux_theme_file "$variant" || true)"
+  if [ -n "$theme_file" ]; then
+    tmux source-file "$theme_file" >/dev/null 2>&1 || true
+  fi
+
+  # Set the pane background so tmux reports the correct color in OSC 10/11
+  # responses.  Without this, tools like opencode and codex that query the
+  # terminal background at startup will see a stale value.
+  bg_color="$(mode_bg_color "$mode" || true)"
+  if [ -n "$bg_color" ]; then
+    tmux set -g window-style "bg=$bg_color" >/dev/null 2>&1 || true
+  fi
+
+  tmux refresh-client -S >/dev/null 2>&1 || true
+}
+
+# Tell every running Neovim to re-read the mode (user.theme.sync in the nvim config).
+# Each call runs in the background so a busy Neovim can't hold up the toggle.
+sync_nvim() {
+  local tmp sock
+
+  command -v nvim >/dev/null 2>&1 || return 0
+  tmp="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)}"
+  for sock in "${tmp%/}/nvim.$(id -un)"/*/nvim.*.0; do
+    [ -S "$sock" ] || continue
+    nvim --server "$sock" --remote-expr \
+      'luaeval("pcall(function() require(\"user.theme\").sync() end) and 1 or 0")' \
+      </dev/null >/dev/null 2>&1 &
+  done
+}
+
+# Update every tool to the given mode, without touching macOS.
+apply_mode() {
+  local mode="$1"
+
+  mode="$(normalize_mode "$mode")"
+  write_state "$mode"
+  sync_opencode_state "$mode"
+  sync_codex_theme "$mode"
+  write_ghostty_theme "$(ghostty_theme_name "$mode")"
+  reload_ghostty
+  sync_tmux "$mode"
+  sync_nvim
+  printf '%s\n' "$mode"
+}
+
+# Switch macOS and update the tools right away (dark-notify's sync then finds
+# them already up to date).
+set_mode() {
+  local mode
+
+  mode="$(normalize_mode "$1")"
+  set_macos_mode "$mode"
+  apply_mode "$mode"
+}
+
+toggle_mode() {
+  if [ "$(current_mode)" = "dark" ]; then
+    set_mode "light"
+  else
+    set_mode "dark"
+  fi
+}
+
+command="${1:-current}"
+
+case "$command" in
+current)
+  current_mode
+  ;;
+variant)
+  variant_for_mode "$(current_mode)"
+  ;;
+light | dark)
+  set_mode "$command"
+  ;;
+toggle)
+  toggle_mode
+  ;;
+sync)
+  # Called by dark-notify as "theme sync light|dark"; with no mode, read macOS.
+  apply_mode "${2:-$(current_mode)}"
+  ;;
+init-tmux | sync-tmux)
+  mode="$(current_mode)"
+  sync_tmux "$mode"
+  ;;
+*)
+  printf 'usage: %s [current|variant|light|dark|toggle|sync [light|dark]|init-tmux|sync-tmux]\n' "${0##*/}" >&2
+  exit 1
+  ;;
+esac

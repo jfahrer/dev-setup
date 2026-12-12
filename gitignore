@@ -1,0 +1,17 @@
+.DS_Store
+*.sw[nop]
+rerun.txt
+tags
+tags.bkp
+!tags/
+tmp/**/*
+!tmp/cache/.keep
+*.pyc
+.ctags
+.docker-machine
+.run_with_compose
+.bash_history
+.bash_env.local
+.ignore/
+
+**/.claude/settings.local.json
