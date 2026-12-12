@@ -198,3 +198,21 @@ rex.bind("cmd+j", "session_from_dir")
 -- cmd+[ / cmd+]: previous / next session in the sidebar.
 rex.bind("cmd+[", "session.previous")
 rex.bind("cmd+]", "session.next")
+
+-- Leaf: its command palette actions (Leaf: Review Diff, Open Document…, Open
+-- Browser, ...). script/reconcile installs Leaf's own plugin outside this repository
+-- (script/lib/agents.sh), for the locked Leaf version, and it runs ~/bin/leaf-global,
+-- the locked Leaf, whose path stays the same across upgrades. In a session on a
+-- sandbox, the actions run leaf in the sandbox. Missing until the first reconcile.
+do
+	local home = os.getenv("HOME") or ""
+	local data = os.getenv("XDG_DATA_HOME") or (home .. "/.local/share")
+	local shims = (os.getenv("MISE_DATA_DIR") or (data .. "/mise")) .. "/shims"
+	local ok, leaf = pcall(dofile, data .. "/dev-setup/leaf-rex/plugins/leaf/init.lua")
+	if ok then
+		leaf.setup({
+			bin = { home .. "/bin/leaf-global" },
+			path = table.concat({ shims, home .. "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin" }, ":"),
+		})
+	end
+end

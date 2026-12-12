@@ -5,10 +5,11 @@
 # again by hand.
 #
 # Adds the sandbox rcm tag, runs the ordinary Linux bootstrap
-# (script/bootstrap) and installs Rex's agent integration for Claude Code and
-# Codex. It does not start services: the install hook runs before the sandbox
-# has its runtime environment (credentials, sandbox identity), so the kit's
-# startup hook runs sandbox/startup afterwards, on every start.
+# (script/bootstrap, which also sets up Rex's and Leaf's agent integrations)
+# and installs Neovim's plugins. It does not start services: the install hook
+# runs before the sandbox has its runtime environment (credentials, sandbox
+# identity), so the kit's startup hook runs sandbox/startup afterwards, on
+# every start.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
 require_os linux
@@ -43,14 +44,6 @@ if [[ ! -d "$image_defaults" ]]; then
 fi
 
 "$DEV_SETUP_ROOT/script/bootstrap"
-
-# Rex's skill and session hooks, so agents know they run in Rex, report their
-# status, and can be resumed after a server restart. Agents name the session
-# after their task, as on the Mac. Codex's hook file is linked from
-# dotfiles/codex/hooks.json, which already holds exactly this hook, so the
-# checkout stays clean.
-progress "Setting up Rex for Claude Code and Codex"
-(cd "$HOME" && rex skill setup --agent claude --agent codex --session-naming)
 
 # Neovim plugins at the commits in lazy-lock.json. lazy.nvim's first install
 # takes each plugin's latest commit and rewrites the lock file, which is this

@@ -12,6 +12,8 @@ source "$DEV_SETUP_ROOT/script/lib/dotfiles.sh"
 source "$DEV_SETUP_ROOT/script/lib/bash-it.sh"
 # shellcheck source=lib/mise.sh
 source "$DEV_SETUP_ROOT/script/lib/mise.sh"
+# shellcheck source=lib/agents.sh
+source "$DEV_SETUP_ROOT/script/lib/agents.sh"
 
 os="$(dev_setup_os)"
 [[ "$os" == macos || "$os" == linux ]] || die "unsupported platform: $(uname -s)"
@@ -98,6 +100,9 @@ progress "mise"
 check "mise installed" command -v mise
 check "mise.lock linked into the repository" mise_lockfile_linked
 check "every locked tool installed" mise_in_sync
+
+progress "Agents"
+check "Rex and Leaf integrations for Claude Code and Codex" agents_in_sync
 
 progress "Shell"
 check "login shell starts without errors" shell_starts_cleanly

@@ -12,6 +12,7 @@
 #   bash-it   pinned Bash-it revision and enabled components
 #   dotfiles  rcm links; reports conflicts and removes stale links
 #   mise      the locked mise toolchain
+#   agents    Rex's and Leaf's own integrations for Claude Code and Codex
 #   services  the theme-sync launchd agent (macOS)
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -21,8 +22,10 @@ source "$DEV_SETUP_ROOT/script/lib/dotfiles.sh"
 source "$DEV_SETUP_ROOT/script/lib/bash-it.sh"
 # shellcheck source=lib/mise.sh
 source "$DEV_SETUP_ROOT/script/lib/mise.sh"
+# shellcheck source=lib/agents.sh
+source "$DEV_SETUP_ROOT/script/lib/agents.sh"
 
-all_steps=(packages bash-it dotfiles mise services)
+all_steps=(packages bash-it dotfiles mise agents services)
 steps=("$@")
 ((${#steps[@]} > 0)) || steps=("${all_steps[@]}")
 
@@ -46,6 +49,10 @@ for step in "${steps[@]}"; do
   mise)
     progress "mise toolchain"
     mise_apply
+    ;;
+  agents)
+    progress "Agent integrations"
+    agents_apply
     ;;
   services)
     if [[ "$os" == macos ]]; then
