@@ -44,31 +44,40 @@ sandbox_var() {
 # Codex kit sets it up. Codex never sees a real key. With an API key, auth.json
 # holds a placeholder the proxy replaces; with a ChatGPT sign-in (OAuth),
 # Codex talks to the ChatGPT backend with a sentinel token the proxy swaps.
-# Codex edits config.toml itself, so only the marked blocks are this script's.
+# Codex edits config.toml itself and may put its own tables between these
+# lines, so the script removes exactly the lines it writes and adds them
+# again: the settings before the first table, the provider table at the end.
+CODEX_KEYS=(
+  '# sbx credentials (sandbox/startup)'
+  'forced_login_method = "api"'
+  'model_provider = "sandboxd"'
+)
+CODEX_PROVIDER=(
+  '# sbx provider (sandbox/startup)'
+  '[model_providers.sandboxd]'
+  'name = "Sandbox Proxy"'
+  'base_url = "https://chatgpt.com/backend-api/codex"'
+  'experimental_bearer_token = "oai-oat01-proxy-managed"'
+  'requires_openai_auth = false'
+)
+
 configure_codex() {
-  local mode="$1" dir="$HOME/.codex" config auth tmp
+  local mode="$1" dir="$HOME/.codex" config auth rest
   config="$dir/config.toml"
   auth="$dir/auth.json"
   mkdir -p "$dir"
   touch "$config"
-  tmp="$(mktemp)"
-  # Drop the blocks this script wrote before, then write them for this mode.
-  awk '/^# >>> sbx /{skip=1} !skip{print} /^# <<< sbx /{skip=0}' "$config" >"$tmp"
+  rest="$(grep -vxF -f <(printf '%s\n' "${CODEX_KEYS[@]}" "${CODEX_PROVIDER[@]}") "$config" || true)"
   {
-    if [[ "$mode" == oauth || "$mode" == apikey ]]; then
-      printf '%s\n' '# >>> sbx credentials (sandbox/startup)' 'forced_login_method = "api"'
-      [[ "$mode" == oauth ]] && printf '%s\n' 'model_provider = "sandboxd"'
-      printf '%s\n' '# <<< sbx credentials'
-    fi
-    cat "$tmp"
-    if [[ "$mode" == oauth ]]; then
-      printf '%s\n' '# >>> sbx provider (sandbox/startup)' '[model_providers.sandboxd]' \
-        'name = "Sandbox Proxy"' 'base_url = "https://chatgpt.com/backend-api/codex"' \
-        'experimental_bearer_token = "oai-oat01-proxy-managed"' 'requires_openai_auth = false' \
-        '# <<< sbx provider'
-    fi
-  } >"$config"
-  rm -f "$tmp"
+    case "$mode" in
+    oauth) printf '%s\n' "${CODEX_KEYS[@]}" ;;
+    apikey) printf '%s\n' "${CODEX_KEYS[@]:0:2}" ;;
+    esac
+    [[ -z "$rest" ]] || printf '%s\n' "$rest"
+    [[ "$mode" != oauth ]] || printf '%s\n' "${CODEX_PROVIDER[@]}"
+  } >"$config.tmp"
+  mv "$config.tmp" "$config"
+
   local placeholder='{ "OPENAI_API_KEY": "proxy-managed" }'
   if [[ "$mode" == oauth || "$mode" == apikey ]]; then
     printf '%s\n' "$placeholder" >"$auth"
