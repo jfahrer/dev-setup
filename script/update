@@ -1,0 +1,37 @@
+#!/bin/bash
+# Pull the latest approved configuration and apply it with script/reconcile.
+#
+# Only fast-forwards: refuses to run with uncommitted changes to tracked files
+# or when the local branch has diverged from its upstream, so local work is
+# never merged, reset or overwritten.
+#
+# Usage: script/update [STEP...]   (steps are passed to script/reconcile)
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+repo=(git -C "$DEV_SETUP_ROOT")
+
+if [[ -n "$("${repo[@]}" status --porcelain --untracked-files=no)" ]]; then
+  "${repo[@]}" status --short --untracked-files=no >&2
+  die "$DEV_SETUP_ROOT has uncommitted changes; commit or stash them first."
+fi
+
+branch="$("${repo[@]}" symbolic-ref --quiet --short HEAD)" ||
+  die "$DEV_SETUP_ROOT is not on a branch."
+upstream="$("${repo[@]}" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null)" ||
+  die "branch $branch has no upstream."
+
+progress "Fetching $upstream"
+"${repo[@]}" fetch --quiet
+
+incoming="$("${repo[@]}" log --oneline "HEAD..@{upstream}")"
+if [[ -z "$incoming" ]]; then
+  info "Already up to date."
+else
+  printf '%s\n' "$incoming"
+  "${repo[@]}" merge --ff-only --quiet '@{upstream}' ||
+    die "$branch has diverged from $upstream; rebase or merge it manually."
+fi
+
+# Run the reconcile script from the updated checkout.
+exec "$DEV_SETUP_ROOT/script/reconcile" "$@"

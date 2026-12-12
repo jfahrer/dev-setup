@@ -1,0 +1,63 @@
+#!/bin/bash
+# Discover newer tool versions and record them for approval. Changes are left
+# uncommitted: test them, then commit and push to distribute them (see README:
+# Upgrading tools).
+#
+# Runs on the Mac, the only machine that loads every mise configuration file;
+# a lockfile updated elsewhere would drop the macOS-only runtimes.
+#
+# Usage: script/upgrade [tools] [bash-it]   (default: both)
+#   tools    newer versions within mise's specifiers, written to mise.lock
+#   bash-it  pin Bash-it's upstream HEAD in versions/bash-it
+#
+# Homebrew packages are not version-locked; upgrade them with `brew upgrade`.
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=lib/bash-it.sh
+source "$DEV_SETUP_ROOT/script/lib/bash-it.sh"
+# shellcheck source=lib/mise.sh
+source "$DEV_SETUP_ROOT/script/lib/mise.sh"
+require_os macos
+
+targets=("$@")
+((${#targets[@]} > 0)) || targets=(tools bash-it)
+
+for target in "${targets[@]}"; do
+  case "$target" in
+  tools)
+    progress "Upgrading the mise toolchain"
+    mise_upgrade
+    ;;
+  bash-it)
+    progress "Upgrading Bash-it"
+    bash_it_upgrade
+    ;;
+  -h | --help)
+    sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  *) die "unknown target '$target' (expected: tools, bash-it)" ;;
+  esac
+done
+
+changes="$(git -C "$DEV_SETUP_ROOT" status --short -- dotfiles/config/mise/mise.lock versions)"
+if [[ -z "$changes" ]]; then
+  progress "Everything is already at the newest approved version"
+  exit 0
+fi
+
+progress "Proposed changes"
+printf '%s\n' "$changes"
+if git -C "$DEV_SETUP_ROOT" diff --quiet -- dotfiles/config/mise/mise.lock; then :; else
+  git -C "$DEV_SETUP_ROOT" diff -U0 -- dotfiles/config/mise/mise.lock |
+    grep -E '^[-+](\[\[tools|version = )' | paste - - | sed 's/^/  /' || true
+fi
+cat <<'EOF'
+
+The new versions are installed on this Mac. Next:
+  1. Try them (open a new shell; run script/verify and test/run).
+  2. Approve: git commit the changes above and push.
+  3. Distribute: run script/update on the other machines and sandboxes.
+  Roll back: git checkout -- the files above (or revert the commit), then
+  run script/reconcile.
+EOF

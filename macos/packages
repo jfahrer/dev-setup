@@ -1,0 +1,24 @@
+#!/bin/bash
+# Install Brewfile dependencies that are missing. Installed packages are not
+# upgraded (run `brew upgrade` deliberately) and nothing is removed.
+#
+# Usage: macos/packages [--check]   (--check: report only, change nothing)
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os macos
+
+brewfile="$DEV_SETUP_ROOT/macos/Brewfile"
+command -v brew >/dev/null 2>&1 || die "Homebrew is not installed (run script/bootstrap)."
+export HOMEBREW_NO_AUTO_UPDATE=1
+
+if brew bundle check --no-upgrade --file "$brewfile" >/dev/null 2>&1; then
+  info "Every Brewfile dependency is installed"
+  exit 0
+fi
+
+if [[ "${1:-}" == "--check" ]]; then
+  brew bundle check --no-upgrade --verbose --file "$brewfile" >&2 || true
+  exit 1
+fi
+
+brew bundle install --no-upgrade --file "$brewfile"

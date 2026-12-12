@@ -1,20 +1,39 @@
 #!/bin/bash
 # Install the login agent that keeps the theme in sync with macOS light/dark mode:
 # dark-notify runs `~/bin/theme sync` whenever macOS switches (and once at login),
-# which updates nvim, opencode, codex and the other tools. Safe to run again.
-set -euo pipefail
-cd "$(dirname "$0")"
+# which updates nvim, opencode, codex and the other tools. Safe to run again:
+# the agent is only reloaded when its definition changes or it is not loaded.
+#
+# Usage: macos/theme-sync [--check]   (--check: report only, change nothing)
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os macos
 
 label=local.theme-sync
 plist="$HOME/Library/LaunchAgents/$label.plist"
+domain="gui/$(id -u)"
 
-command -v dark-notify >/dev/null || brew install cormacrelf/tap/dark-notify
-bin="$(command -v dark-notify)"
+bin="$(command -v dark-notify || true)"
+[[ -n "$bin" ]] || die "dark-notify is not installed (it is in macos/Brewfile)."
+
+desired="$(sed -e "s|__HOME__|$HOME|g" -e "s|/opt/homebrew/bin/dark-notify|$bin|" \
+  "$DEV_SETUP_ROOT/macos/launchd/$label.plist")"
+
+up_to_date() { [[ -f "$plist" ]] && [[ "$(cat "$plist")" == "$desired" ]]; }
+loaded() { launchctl print "$domain/$label" >/dev/null 2>&1; }
+
+if [[ "${1:-}" == "--check" ]]; then
+  up_to_date && loaded
+  exit
+fi
+
+if up_to_date && loaded; then
+  info "$label is installed and running"
+  exit 0
+fi
 
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
-sed -e "s|__HOME__|$HOME|g" -e "s|/opt/homebrew/bin/dark-notify|$bin|" \
-  "launchd/$label.plist" > "$plist"
-
-launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$plist"
-echo "Installed $label ($plist)"
+printf '%s\n' "$desired" >"$plist"
+launchctl bootout "$domain/$label" 2>/dev/null || true
+launchctl bootstrap "$domain" "$plist"
+info "Installed $label ($plist)"

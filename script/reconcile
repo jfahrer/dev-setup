@@ -1,0 +1,64 @@
+#!/bin/bash
+# Apply the environment described by this checkout, without pulling changes.
+# Idempotent: a second run changes nothing. It never overwrites files that rcm
+# does not manage, never upgrades installed packages, never applies
+# machine-level settings (see script/bootstrap), and never restarts Rex
+# sessions or agents.
+#
+# Usage: script/reconcile [STEP...]
+#
+# Steps, in order (default: all):
+#   packages  missing Homebrew (macOS) or apt (Linux) packages
+#   bash-it   pinned Bash-it revision and enabled components
+#   dotfiles  rcm links; reports conflicts and removes stale links
+#   mise      the locked mise toolchain
+#   services  the theme-sync launchd agent (macOS)
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=lib/dotfiles.sh
+source "$DEV_SETUP_ROOT/script/lib/dotfiles.sh"
+# shellcheck source=lib/bash-it.sh
+source "$DEV_SETUP_ROOT/script/lib/bash-it.sh"
+# shellcheck source=lib/mise.sh
+source "$DEV_SETUP_ROOT/script/lib/mise.sh"
+
+all_steps=(packages bash-it dotfiles mise services)
+steps=("$@")
+((${#steps[@]} > 0)) || steps=("${all_steps[@]}")
+
+os="$(dev_setup_os)"
+[[ "$os" == macos || "$os" == linux ]] || die "unsupported platform: $(uname -s)"
+
+for step in "${steps[@]}"; do
+  case "$step" in
+  packages)
+    progress "Packages"
+    "$DEV_SETUP_ROOT/$os/packages"
+    ;;
+  bash-it)
+    progress "Bash-it"
+    bash_it_apply
+    ;;
+  dotfiles)
+    progress "Dotfiles"
+    dotfiles_apply
+    ;;
+  mise)
+    progress "mise toolchain"
+    mise_apply
+    ;;
+  services)
+    if [[ "$os" == macos ]]; then
+      progress "Services"
+      "$DEV_SETUP_ROOT/macos/theme-sync"
+    fi
+    ;;
+  -h | --help)
+    sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  *) die "unknown step '$step' (expected: ${all_steps[*]})" ;;
+  esac
+done
+
+progress "Reconciled: ${steps[*]}"

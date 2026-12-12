@@ -1,0 +1,108 @@
+# rcm-managed dotfiles: plan, apply and verify links without overwriting files
+# that rcm does not already manage.
+# shellcheck shell=bash
+
+DOTFILES_RCRC="$DEV_SETUP_DOTFILES/rcrc"
+LEGACY_DOTFILES_DIR="${LEGACY_DOTFILES_DIR:-$HOME/.dotfiles}"
+
+# Results of dotfiles_plan, as "destination" or "destination -> detail".
+DOTFILES_OK=0
+DOTFILES_MISSING=()
+DOTFILES_CONFLICTS=()
+DOTFILES_STALE=()
+
+# The links rcm would create, as destination:source lines.
+dotfiles_mapping() {
+  RCRC="$DOTFILES_RCRC" lsrc
+}
+
+# Classify every managed destination, and find dangling links into this
+# repository that rcm no longer manages (left behind when a file moves).
+dotfiles_plan() {
+  local mapping dest src current dir link
+  DOTFILES_OK=0 DOTFILES_MISSING=() DOTFILES_CONFLICTS=() DOTFILES_STALE=()
+
+  mapping="$(dotfiles_mapping)"
+  [[ -n "$mapping" ]] || die "lsrc found no dotfiles in $DEV_SETUP_DOTFILES."
+
+  while IFS= read -r line; do
+    dest="${line%%:*}"
+    src="${line#*:}"
+    if [[ -L "$dest" ]]; then
+      current="$(readlink "$dest")"
+      if [[ "$current" == "$src" ]]; then
+        DOTFILES_OK=$((DOTFILES_OK + 1))
+      else
+        DOTFILES_CONFLICTS+=("$dest -> symlink to $current")
+      fi
+    elif [[ -e "$dest" ]]; then
+      DOTFILES_CONFLICTS+=("$dest -> not a symlink")
+    else
+      DOTFILES_MISSING+=("$dest")
+    fi
+  done <<<"$mapping"
+
+  while IFS= read -r dir; do
+    [[ -d "$dir" ]] || continue
+    while IFS= read -r -d '' link; do
+      [[ -e "$link" ]] && continue
+      current="$(readlink "$link")"
+      if [[ "$current" == "$DEV_SETUP_DOTFILES"/* ]]; then
+        DOTFILES_STALE+=("$link")
+      fi
+    done < <(find "$dir" -maxdepth 1 -type l -print0 2>/dev/null)
+  done < <({
+    printf '%s\n' "$HOME"
+    while IFS= read -r line; do dirname "${line%%:*}"; done <<<"$mapping"
+  } | sort -u)
+}
+
+# A ~/.rcrc that links to another checkout means the installation still uses
+# the legacy ~/.dotfiles repository; script/migrate-dotfiles moves it safely.
+dotfiles_check_legacy() {
+  if [[ -L "$HOME/.rcrc" ]] && [[ "$(readlink "$HOME/.rcrc")" != "$DOTFILES_RCRC" ]]; then
+    die "$HOME/.rcrc links to $(readlink "$HOME/.rcrc"), not $DOTFILES_RCRC.
+Run script/migrate-dotfiles first (see README: Migrating from ~/.dotfiles)."
+  fi
+}
+
+dotfiles_report_conflicts() {
+  printf 'These paths are not managed by this repository and were left untouched:\n' >&2
+  printf '  %s\n' "${DOTFILES_CONFLICTS[@]}" >&2
+  printf 'Move local changes into a *.local override or into dotfiles/, remove the\n' >&2
+  printf 'path, and run script/reconcile again.\n' >&2
+}
+
+dotfiles_apply() {
+  local link
+  dotfiles_check_legacy
+  dotfiles_plan
+
+  if ((${#DOTFILES_CONFLICTS[@]} > 0)); then
+    dotfiles_report_conflicts
+    return 1
+  fi
+
+  # Dangling links into this repository are its own leftovers; removing them
+  # cannot lose data.
+  for link in "${DOTFILES_STALE[@]}"; do
+    info "remove stale link: $link"
+    rm "$link"
+  done
+
+  if ((${#DOTFILES_MISSING[@]} > 0)); then
+    # No -f: every destination is either missing or already correct, so rcup
+    # has nothing to overwrite.
+    RCRC="$DOTFILES_RCRC" rcup -v
+  fi
+  info "dotfiles: ${DOTFILES_OK} linked, ${#DOTFILES_MISSING[@]} added, ${#DOTFILES_STALE[@]} stale removed"
+}
+
+dotfiles_in_sync() {
+  dotfiles_plan
+  local item
+  for item in "${DOTFILES_MISSING[@]}"; do info "  not linked: $item" >&2; done
+  for item in "${DOTFILES_CONFLICTS[@]}"; do info "  conflict: $item" >&2; done
+  for item in "${DOTFILES_STALE[@]}"; do info "  stale link: $item" >&2; done
+  ((${#DOTFILES_MISSING[@]} + ${#DOTFILES_CONFLICTS[@]} + ${#DOTFILES_STALE[@]} == 0))
+}

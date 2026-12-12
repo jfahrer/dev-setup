@@ -1,0 +1,139 @@
+#!/bin/bash
+# Read-only verification of machine-level macOS settings applied by
+# macos/bootstrap: Dock, keyboard, security, FileVault, preferences and
+# software updates. Uses sudo to read protected settings. The development
+# environment itself is checked by script/verify.
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os macos
+failures=0
+
+ok() { printf 'ok: %s\n' "$*"; }
+fail() { printf 'missing: %s\n' "$*" >&2; failures=$((failures + 1)); }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+
+dock_has_persistent_app() {
+  local label="$1"
+  dockutil --list 2>/dev/null |
+    awk -F '\t' -v label="$label" '$1 == label && $3 == "persistentApps" { found = 1 } END { exit !found }'
+}
+
+read_symbolic_hotkey_value() {
+  local key_path="$1"
+  defaults export com.apple.symbolichotkeys - 2>/dev/null |
+    plutil -extract "$key_path" raw -o - - 2>/dev/null
+}
+
+verify_internal_caps_lock() {
+  local device vendor_id product_id preference_key key_path mapping live_mapping
+  device="$(grep -m 1 '"Built-In":true' <<<"$(hidutil list --ndjson --matching keyboard 2>/dev/null)" || true)"
+  if [[ -z "$device" ]]; then
+    return 0
+  fi
+  vendor_id="$(printf '%s\n' "$device" | plutil -extract VendorID raw -o - - 2>/dev/null || printf 0)"
+  product_id="$(printf '%s\n' "$device" | plutil -extract ProductID raw -o - - 2>/dev/null || printf 0)"
+  preference_key="com.apple.keyboard.modifiermapping.${vendor_id}-${product_id}-0"
+  key_path="${preference_key//./\\.}"
+  mapping="$(defaults -currentHost export NSGlobalDomain - 2>/dev/null |
+    plutil -extract "$key_path" json -o - - 2>/dev/null || true)"
+  live_mapping="$(hidutil property --get UserKeyMapping 2>/dev/null || true)"
+  [[ "$mapping" == *'"HIDKeyboardModifierMappingDst":30064771300,"HIDKeyboardModifierMappingSrc":30064771129'* &&
+     "$live_mapping" == *'HIDKeyboardModifierMappingDst = 30064771300'* &&
+     "$live_mapping" == *'HIDKeyboardModifierMappingSrc = 30064771129'* ]]
+}
+
+dock_ok=true
+if ! command -v dockutil >/dev/null 2>&1; then
+  dock_ok=false
+else
+  for dock_item in Maps Mail Music Pages Numbers TV Keynote Phone Games; do
+    if dockutil --find "$dock_item" >/dev/null 2>&1; then
+      dock_ok=false
+    fi
+  done
+  for dock_item in "Brave Browser" Ghostty 1Password; do
+    if ! dock_has_persistent_app "$dock_item"; then
+      dock_ok=false
+    fi
+  done
+fi
+if [[ "$dock_ok" == "true" ]]; then
+  ok "Brave Browser, Ghostty, and 1Password present and unwanted applications removed from the Dock"
+else
+  fail "Dock cleanup or dockutil (rerun macos/defaults)"
+fi
+
+if verify_internal_caps_lock; then
+  ok "internal-keyboard Caps Lock mapped to Control persistently and in the current session"
+else
+  warn "persistent internal-keyboard Caps Lock-to-Control mapping is unresolved; configure it in System Settings"
+fi
+
+if sudo grep -Eq '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_tid\.so([[:space:]]|$)' /etc/pam.d/sudo_local 2>/dev/null; then
+  ok "Touch ID for sudo"
+else
+  fail "active Touch ID line in /etc/pam.d/sudo_local"
+fi
+
+if [[ "$(defaults read com.apple.screensaver askForPassword 2>/dev/null || true)" == "1" &&
+      "$(defaults read com.apple.screensaver askForPasswordDelay 2>/dev/null || true)" == "0" ]]; then
+  ok "immediate screen-lock password"
+else
+  fail "immediate screen-lock password"
+fi
+
+firewall_status="$(sudo /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null || true)"
+if [[ "$firewall_status" == *"enabled"* ]]; then ok "application firewall"; else fail "application firewall"; fi
+
+recovery_message="$(sudo defaults read /Library/Preferences/com.apple.loginwindow LoginwindowText 2>/dev/null || true)"
+if [[ "$recovery_message" == "Found this computer? Please contact "* && "$recovery_message" == *"." ]]; then
+  ok "login-window recovery message"
+else
+  fail "login-window recovery message"
+fi
+
+filevault_status="$(sudo fdesetup status 2>/dev/null || true)"
+if { [[ "$filevault_status" == *"FileVault is On"* ]] || [[ "$filevault_status" == *"Encryption in progress"* ]]; } &&
+   [[ "$(sudo fdesetup haspersonalrecoverykey 2>/dev/null || true)" == "true" ]]; then
+  ok "FileVault and personal recovery key"
+else
+  fail "FileVault enabled/in progress with a personal recovery key"
+fi
+
+defaults_ok=true
+[[ "$(defaults read NSGlobalDomain KeyRepeat 2>/dev/null || true)" == "2" ]] || defaults_ok=false
+[[ "$(defaults read NSGlobalDomain AppleKeyboardUIMode 2>/dev/null || true)" == "3" ]] || defaults_ok=false
+[[ "$(defaults read com.apple.TimeMachine DoNotOfferNewDisksForBackup 2>/dev/null || true)" == "1" ]] || defaults_ok=false
+[[ "$(defaults read com.apple.menuextra.clock DateFormat 2>/dev/null || true)" == "EEE MMM d  h:mm:ss a" ]] || defaults_ok=false
+[[ "$(sudo defaults read /Library/Preferences/com.apple.loginwindow showInputMenu 2>/dev/null || true)" == "1" ]] || defaults_ok=false
+if [[ "$defaults_ok" == "true" ]]; then
+  ok "required macOS defaults"
+else
+  fail "one or more required macOS defaults (rerun macos/defaults)"
+fi
+
+shortcuts_ok=true
+[[ "$(read_symbolic_hotkey_value 'AppleSymbolicHotKeys.64.enabled' || true)" == "true" ]] || shortcuts_ok=false
+[[ "$(read_symbolic_hotkey_value 'AppleSymbolicHotKeys.64.value.parameters.0' || true)" == "32" ]] || shortcuts_ok=false
+[[ "$(read_symbolic_hotkey_value 'AppleSymbolicHotKeys.64.value.parameters.1' || true)" == "49" ]] || shortcuts_ok=false
+[[ "$(read_symbolic_hotkey_value 'AppleSymbolicHotKeys.64.value.parameters.2' || true)" == "786432" ]] || shortcuts_ok=false
+[[ "$(read_symbolic_hotkey_value 'AppleSymbolicHotKeys.32.enabled' || true)" == "false" ]] || shortcuts_ok=false
+[[ "$(read_symbolic_hotkey_value 'AppleSymbolicHotKeys.33.enabled' || true)" == "false" ]] || shortcuts_ok=false
+if [[ "$shortcuts_ok" == "true" ]]; then
+  ok "Spotlight and Mission Control shortcuts"
+else
+  warn "Spotlight or Mission Control shortcuts are unresolved; configure them in System Settings"
+fi
+
+updates="$(softwareupdate --list 2>&1 || true)"
+if [[ "$updates" == *"No new software available"* ]]; then
+  ok "no pending macOS updates"
+else
+  fail "pending macOS updates (review: softwareupdate --list)"
+fi
+
+if ((failures > 0)); then
+  printf '\nVerification failed with %d missing outcome(s).\n' "$failures" >&2
+  exit 1
+fi
+printf '\nAll required outcomes verified.\n'

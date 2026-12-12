@@ -1,0 +1,74 @@
+#!/bin/bash
+# Initial provisioning of a Debian or Ubuntu machine (or sandbox): foundational
+# apt packages, mise and the Rex server from their vendors' apt repositories,
+# then the shared environment through script/reconcile.
+#
+# Requires root or sudo. Safe to run again.
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os linux
+
+command -v apt-get >/dev/null 2>&1 || die "only Debian and Ubuntu (apt) are supported."
+
+as_root() {
+  if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi
+}
+
+install_file() { # install_file MODE DEST < content
+  as_root install -D -m "$1" /dev/stdin "$2"
+}
+
+# shellcheck source=/dev/null
+progress "$(. /etc/os-release && echo "$PRETTY_NAME") on $(uname -m)"
+
+progress "Installing foundational packages"
+"$DEV_SETUP_ROOT/linux/packages"
+
+arch="$(dpkg --print-architecture)"
+
+if [[ ! -f /etc/apt/sources.list.d/mise.list ]]; then
+  progress "Adding the mise apt repository"
+  curl -fsSL https://mise.jdx.dev/gpg-key.pub | install_file 0644 /etc/apt/keyrings/mise-archive-keyring.asc
+  printf 'deb [signed-by=/etc/apt/keyrings/mise-archive-keyring.asc arch=%s] https://mise.jdx.dev/deb stable main\n' "$arch" |
+    install_file 0644 /etc/apt/sources.list.d/mise.list
+  mise_repo_added=true
+fi
+
+# Rex's documented apt setup (superlogical.com/rex/docs/linux/installation).
+if [[ ! -f /etc/apt/sources.list.d/rex.sources ]]; then
+  progress "Adding the Rex apt repository"
+  curl -fsSL https://pkgs.superlogical.com/rex/keys/rex-archive-keyring.gpg |
+    install_file 0644 /usr/share/keyrings/rex-archive-keyring.gpg
+  printf '%s\n' \
+    'Types: deb' \
+    'URIs: https://pkgs.superlogical.com/rex/apt' \
+    'Suites: stable' \
+    'Components: main' \
+    'Signed-By: /usr/share/keyrings/rex-archive-keyring.gpg' |
+    install_file 0644 /etc/apt/sources.list.d/rex.sources
+  printf '%s\n' \
+    'Package: rex' \
+    'Pin: origin pkgs.superlogical.com' \
+    'Pin-Priority: 1001' |
+    install_file 0644 /etc/apt/preferences.d/rex
+  rex_repo_added=true
+fi
+
+vendor_packages=()
+command -v mise >/dev/null 2>&1 || vendor_packages+=(mise)
+command -v rex >/dev/null 2>&1 || vendor_packages+=(rex)
+if ((${#vendor_packages[@]} > 0)) || [[ -n "${mise_repo_added:-}${rex_repo_added:-}" ]]; then
+  progress "Installing ${vendor_packages[*]:-vendor packages}"
+  as_root apt-get update -qq
+  if ((${#vendor_packages[@]} > 0)); then
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${vendor_packages[@]}"
+  fi
+fi
+
+progress "Applying the shared environment"
+"$DEV_SETUP_ROOT/script/reconcile"
+
+"$DEV_SETUP_ROOT/script/verify"
+
+progress "Bootstrap complete"
+info "Open a new shell to load the environment."

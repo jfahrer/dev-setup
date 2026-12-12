@@ -10,10 +10,14 @@ progress() {
 }
 
 if ! command -v git >/dev/null 2>&1; then
-  progress "Git is unavailable; requesting the Xcode Command Line Tools"
-  xcode-select --install 2>/dev/null || true
-  printf '%s\n' \
-    "Complete the installation in Apple's dialog, then run this command again."
+  if [[ "$(uname -s)" == Darwin ]]; then
+    progress "Git is unavailable; requesting the Xcode Command Line Tools"
+    xcode-select --install 2>/dev/null || true
+    printf '%s\n' \
+      "Complete the installation in Apple's dialog, then run this command again."
+  else
+    printf '%s\n' "Git is unavailable; install it (sudo apt-get install -y git) and run this command again." >&2
+  fi
   exit 1
 fi
 

@@ -131,7 +131,7 @@ done <<<"$mapping"
 # home directory and the directories that hold managed links are scanned.
 while IFS= read -r dir; do
   while IFS= read -r -d '' link; do
-    printf '%s\n' "$managed_dests" | grep -Fxq -- "$link" && continue
+    grep -Fxq -- "$link" <<<"$managed_dests" && continue
     target="$(readlink "$link")"
     if [[ "$target" == "$from_dir"/* ]]; then
       stale+=("$(pretty "$link") -> $(pretty "$target")")

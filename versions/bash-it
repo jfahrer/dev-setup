@@ -1,0 +1,4 @@
+# Bash-it revision used on every machine. script/reconcile checks it out;
+# script/upgrade replaces it with upstream HEAD. Roll back by reverting the
+# commit that changed it and running script/reconcile.
+76fa7b0a35e32ebd61c69da85dc79be4b369ed90

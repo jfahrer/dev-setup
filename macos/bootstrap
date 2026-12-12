@@ -1,0 +1,106 @@
+#!/bin/bash
+# Initial provisioning of a Mac: Xcode Command Line Tools, Homebrew and the
+# Brewfile, the Homebrew login shell, the shared environment (script/reconcile),
+# security settings, macOS preferences and software updates.
+#
+# Machine-level settings are applied here only, never by script/reconcile or
+# script/update. Safe to run again.
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os macos
+REPO_ROOT="$DEV_SETUP_ROOT"
+
+progress "macOS $(sw_vers -productVersion) on $(uname -m)"
+
+if ! xcode-select -p >/dev/null 2>&1; then
+  progress "Requesting the Xcode Command Line Tools"
+  xcode-select --install 2>/dev/null || true
+  printf '%s\n' \
+    "Complete the installation in Apple's dialog, then rerun script/bootstrap."
+  exit 1
+fi
+
+progress "Accepting the Xcode license when applicable"
+license_output="$(sudo xcodebuild -license accept 2>&1)" || {
+  if [[ "$license_output" == *"requires Xcode"* ||
+    "$license_output" == *"active developer directory"* ||
+    "$license_output" == *"not a developer tool"* ]]; then
+    printf '%s\n' "Full Xcode is not installed; the Xcode license step is not applicable."
+  else
+    printf '%s\n' "$license_output" >&2
+    exit 1
+  fi
+}
+
+if ! command -v brew >/dev/null 2>&1; then
+  progress "Installing Homebrew"
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  # Homebrew's installer registers its bin directory with macOS path_helper.
+  # Reload that system-managed path instead of assuming an Intel or Apple
+  # Silicon installation prefix.
+  eval "$(/usr/libexec/path_helper -s)"
+  hash -r
+fi
+
+if ! command -v brew >/dev/null 2>&1; then
+  printf '%s\n' "error: Homebrew installed but is not on PATH. Follow the installer's shellenv instruction, then rerun." >&2
+  exit 1
+fi
+eval "$(brew shellenv)"
+
+progress "Installing Brewfile dependencies"
+"$REPO_ROOT/macos/packages"
+
+brew_bash="$(brew --prefix)/bin/bash"
+if [[ ! -x "$brew_bash" ]]; then
+  printf 'error: expected executable %s; ensure bash is declared in the Brewfile.\n' "$brew_bash" >&2
+  exit 1
+fi
+
+# chsh refuses shells that are not listed in /etc/shells, so register the
+# Homebrew bash there first. grep -qxF matches the full line to avoid
+# appending a duplicate entry on reruns.
+if ! grep -qxF "$brew_bash" /etc/shells 2>/dev/null; then
+  progress "Registering $brew_bash in /etc/shells"
+  printf '%s\n' "macOS may prompt for the administrator password."
+  printf '%s\n' "$brew_bash" | sudo tee -a /etc/shells >/dev/null
+fi
+
+account_name="$(id -un)"
+current_shell="$(dscacheutil -q user -a name "$account_name" |
+  awk '$1 == "shell:" { print $2; exit }')"
+if [[ "$current_shell" != "$brew_bash" ]]; then
+  progress "Changing the default login shell to $brew_bash"
+  printf '%s\n' "macOS may prompt for the current account password. The new shell applies to new terminal sessions."
+  chsh -s "$brew_bash" "$account_name"
+  current_shell="$(dscacheutil -q user -a name "$account_name" |
+    awk '$1 == "shell:" { print $2; exit }')"
+  if [[ "$current_shell" != "$brew_bash" ]]; then
+    printf '%s\n' "error: the default login shell could not be verified; run: chsh -s $brew_bash" >&2
+    exit 1
+  fi
+else
+  progress "Default login shell is already $brew_bash"
+fi
+
+progress "Applying the shared environment"
+"$REPO_ROOT/script/reconcile"
+
+"$REPO_ROOT/macos/security"
+"$REPO_ROOT/macos/defaults"
+
+progress "Installing available macOS updates (the Mac will not restart automatically)"
+update_output="$(sudo softwareupdate --install --all --agree-to-license 2>&1)" || {
+  printf '%s\n' "$update_output" >&2
+  exit 1
+}
+printf '%s\n' "$update_output"
+if [[ "$update_output" == *"restart"* || "$update_output" == *"Restart"* ]]; then
+  printf '%s\n' "A restart is required; complete it after reviewing MANUAL.md."
+fi
+
+"$REPO_ROOT/macos/verify"
+"$REPO_ROOT/script/verify"
+
+progress "Bootstrap complete"
+printf 'Finish the manual checklist in %s/macos/MANUAL.md\n' "$REPO_ROOT"

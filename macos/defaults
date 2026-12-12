@@ -48,8 +48,7 @@ dock_has_persistent_app() {
 
 configure_internal_caps_lock() {
   local device vendor_id product_id preference_key key_path current_mapping mapping attempt
-  device="$(hidutil list --ndjson --matching keyboard 2>/dev/null |
-    grep -m 1 '"Built-In":true' || true)"
+  device="$(grep -m 1 '"Built-In":true' <<<"$(hidutil list --ndjson --matching keyboard 2>/dev/null)" || true)"
   if [[ -z "$device" ]]; then
     printf '%s\n' "No internal keyboard detected; Caps Lock mapping is not applicable."
     return 0

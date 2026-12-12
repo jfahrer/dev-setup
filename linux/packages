@@ -1,0 +1,88 @@
+#!/bin/bash
+# Install the apt packages from linux/packages.txt that are missing, and make
+# sure the en_US.UTF-8 locale used by the shell exists. Installed packages are
+# not upgraded and nothing is removed.
+#
+# Usage: linux/packages [--check]   (--check: report only, change nothing)
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os linux
+
+command -v apt-get >/dev/null 2>&1 || die "only Debian and Ubuntu (apt) are supported."
+
+as_root() {
+  if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi
+}
+
+installed() {
+  [[ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" == installed ]]
+}
+
+has_candidate() {
+  grep -Eq 'Candidate: [^(]' <<<"$(apt-cache policy "$1" 2>/dev/null)"
+}
+
+# Pick the first alternative of "a|b" that is installed or installable.
+resolve() {
+  local name
+  local -a names
+  IFS='|' read -r -a names <<<"$1"
+  for name in "${names[@]}"; do
+    if installed "$name" || has_candidate "$name"; then
+      printf '%s\n' "$name"
+      return
+    fi
+  done
+  printf '%s\n' "${names[0]}"
+}
+
+locale_present() {
+  grep -qix 'en_US.utf8' <<<"$(locale -a 2>/dev/null)"
+}
+
+wanted=()
+while read -r entry; do
+  wanted+=("$entry")
+done < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$DEV_SETUP_ROOT/linux/packages.txt" | grep -v '^$')
+
+check_only=false
+[[ "${1:-}" == "--check" ]] && check_only=true
+
+# Alternatives need package lists to resolve; a fresh image may have none.
+if [[ "$check_only" == false ]] && ! compgen -G '/var/lib/apt/lists/*_Packages' >/dev/null; then
+  as_root apt-get update -qq
+fi
+
+missing=()
+for entry in "${wanted[@]}"; do
+  name="$(resolve "$entry")"
+  installed "$name" || missing+=("$name")
+done
+
+if [[ "$check_only" == true ]]; then
+  status=0
+  if ((${#missing[@]} > 0)); then
+    printf 'not installed: %s\n' "${missing[@]}" >&2
+    status=1
+  fi
+  locale_present || {
+    printf 'missing locale: en_US.UTF-8\n' >&2
+    status=1
+  }
+  exit "$status"
+fi
+
+if ((${#missing[@]} > 0)); then
+  info "Installing: ${missing[*]}"
+  as_root apt-get update -qq
+  as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+else
+  info "Every package in linux/packages.txt is installed"
+fi
+
+if ! locale_present; then
+  info "Generating the en_US.UTF-8 locale"
+  as_root sed -i -E 's/^# *(en_US\.UTF-8 UTF-8)/\1/' /etc/locale.gen
+  grep -q '^en_US.UTF-8 UTF-8' /etc/locale.gen || printf 'en_US.UTF-8 UTF-8\n' | as_root tee -a /etc/locale.gen >/dev/null
+  as_root locale-gen >/dev/null
+fi
