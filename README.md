@@ -145,7 +145,7 @@ which starts the Rex server with the sandbox's environment. The server
 listens on its Unix socket and, without authentication, on port 7297, which
 sbx publishes only on the Mac's loopback interface. `script/sandbox connect`
 pins that publication to a fixed port (47300-47399, kept across restarts)
-and registers it as the Rex host `sbx-NAME`.
+and registers it as the Rex host `sbx-NAME` for the `rex` command line.
 
 **Stop and remove.** `sbx stop` ends every process in the sandbox; the files,
 installed tools and Rex sessions stay, and Rex restores the sessions (layout,
@@ -154,8 +154,11 @@ sandbox, including uncommitted work in it, and its Rex host.
 
 ### Rex
 
-Open `sbx-NAME` in the Rex app, or use `rex -S sbx-NAME ...` on the Mac.
-Inside a sandbox, `rex` and the agents talk to the sandbox's own server.
+After creating a sandbox, add it to the Rex app by hand, once (Add Remote
+Host..., with the address `script/sandbox` prints): the app doesn't show hosts
+added from the command line. The address keeps its port across restarts. On
+the command line, use `rex -S sbx-NAME ...`. Inside a sandbox, `rex` and the
+agents talk to the sandbox's own server.
 
 - **Keep the Rex app's Remote Control off** (Settings > General). With it on,
   any process in a connected sandbox can run actions in the Mac app, such as

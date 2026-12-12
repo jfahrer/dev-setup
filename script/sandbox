@@ -12,8 +12,10 @@
 #   script/sandbox connect NAME
 #       Start the sandbox if needed, publish its Rex server on a fixed Mac
 #       loopback port (47300-47399; sbx keeps it across restarts), and register
-#       it as the Rex host "sbx-NAME". Use it with `rex -S sbx-NAME ...` or in
-#       the Rex app, with the app's Remote Control off (README: Sandboxes).
+#       it as the Rex host "sbx-NAME" for `rex -S sbx-NAME ...`. The Rex app
+#       doesn't show hosts added this way: add http://127.0.0.1:PORT there by
+#       hand, once, and keep the app's Remote Control off (README: Docker
+#       sandboxes).
 #   script/sandbox update NAME
 #       Run script/update inside the sandbox: fast-forward its dev-setup
 #       checkout and reconcile. Running Rex sessions and agents keep running.
@@ -134,7 +136,9 @@ cmd_connect() {
 
   rex -S "$label" server status >/dev/null 2>&1 ||
     warn "the Rex server in $name does not answer yet; it starts with the sandbox (sandbox/startup)."
-  info "Open it with: rex -S $label new SESSION   (or pick $label in the Rex app)"
+  info "On the command line: rex -S $label new SESSION"
+  info "In the Rex app, which doesn't show hosts added from the command line, add it once"
+  info "by hand: Add Remote Host..., address $endpoint. The port stays the same across restarts."
 }
 
 cmd_update() {
