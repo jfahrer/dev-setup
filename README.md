@@ -10,8 +10,28 @@ preserved here:
 - [jfahrer/dev-mac](https://github.com/jfahrer/dev-mac) (now `macos/` and
   `script/`)
 
-Scripts are safe to rerun: they do not clean packages, reset Git changes, or
-restart the Mac.
+Scripts are safe to rerun: they do not clean packages, reset Git changes,
+overwrite files they do not manage, or restart the Mac.
+
+## Commands
+
+| Command | Purpose | Changes |
+| --- | --- | --- |
+| `script/bootstrap` | Initial provisioning of a new Mac or Debian/Ubuntu machine | Machine-level settings, packages, everything below |
+| `script/reconcile [STEP...]` | Apply the configuration in this checkout | Missing packages, Bash-it, dotfile links, mise tools, theme-sync agent |
+| `script/update` | Pull approved changes (fast-forward only), then reconcile | Checkout, then as reconcile |
+| `script/upgrade [tools] [bash-it]` | Propose newer tool versions (Mac only) | `mise.lock`, `versions/bash-it`, installed tools; nothing is committed |
+| `script/verify` | Read-only check of the development environment | Nothing |
+| `macos/verify` | Read-only check of machine-level macOS settings (uses sudo) | Nothing |
+| `test/run` | Automated checks (see [Tests](#tests)) | Nothing outside temporary directories |
+
+Machine-level macOS settings (security, preferences, Dock, login shell,
+software updates) are applied only by `script/bootstrap`. Routine updates
+never reapply them. Reconcile never restarts Rex sessions or agents.
+
+All lifecycle scripts reset `PATH` to system and package-manager locations
+and run mise from the home directory. Project binstubs (`./bin`), `~/bin` and
+a project's `mise.toml` therefore never affect provisioning.
 
 ## Layout
 
@@ -19,18 +39,29 @@ restart the Mac.
 dev-setup/
 ├── install              # Public entry point: clone to ~/.dev-setup, run script/bootstrap
 ├── dotfiles/            # rcm-managed dotfiles (DOTFILES_DIRS in dotfiles/rcrc)
+│   ├── tag-macos/       # Linked only on macOS (theme scripts, Ghostty, global runtimes)
+│   └── tag-linux/       # Linked only on Linux (empty for now)
+├── bash-it/components   # Bash-it components to enable
+├── versions/bash-it     # Pinned Bash-it revision
 ├── macos/               # macOS-only provisioning
+│   ├── bootstrap        # Initial provisioning of a Mac
 │   ├── Brewfile
+│   ├── packages         # Install missing Brewfile dependencies
 │   ├── MANUAL.md        # Manual steps after bootstrap
 │   ├── defaults         # Keyboard, Spotlight, Dock, clock, ... preferences
 │   ├── security         # Touch ID sudo, firewall, FileVault, login message
 │   ├── theme-sync       # Installs the dark-notify launchd agent
+│   ├── verify           # Machine-level verification
 │   └── launchd/
-└── script/
-    ├── bootstrap        # Full machine provisioning (macOS only for now)
-    ├── setup            # Link dotfiles with rcm and install theme-sync
-    ├── verify           # Read-only verification
-    └── migrate-dotfiles # One-time move of symlinks from ~/.dotfiles
+├── linux/               # Debian/Ubuntu provisioning
+│   ├── bootstrap        # Initial provisioning: apt packages, mise and Rex repositories
+│   ├── packages         # Install missing apt packages
+│   └── packages.txt
+├── script/              # Shared lifecycle commands (see above)
+│   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh
+│   └── migrate-dotfiles # One-time move of symlinks from ~/.dotfiles
+├── test/                # Automated checks
+└── .github/workflows/   # CI
 ```
 
 Only `dotfiles/` is linked into the home directory. Provisioning code lives
@@ -46,7 +77,7 @@ To inspect everything before running it:
 
 ```sh
 git clone https://github.com/jfahrer/dev-setup.git ~/.dev-setup
-less ~/.dev-setup/script/bootstrap
+less ~/.dev-setup/macos/bootstrap
 ~/.dev-setup/script/bootstrap
 ```
 
@@ -56,6 +87,21 @@ contact also require visible interaction.
 
 After bootstrap, follow [macos/MANUAL.md](macos/MANUAL.md). You can run the
 read-only verification again at any time with `~/.dev-setup/script/verify`.
+
+## Install on Debian or Ubuntu
+
+```sh
+sudo apt-get install -y git
+git clone https://github.com/jfahrer/dev-setup.git ~/.dev-setup
+~/.dev-setup/script/bootstrap
+```
+
+`linux/bootstrap` needs root or sudo. It installs `linux/packages.txt`,
+generates the `en_US.UTF-8` locale, and adds the mise and Rex apt
+repositories. It then installs mise and the Rex server, runs
+`script/reconcile` and `script/verify`. Language runtimes are not installed
+globally on Linux; projects bring their own through mise. The Rex server is
+installed but not started; starting it is part of the sandbox setup.
 
 ## Migrating from ~/.dotfiles
 
@@ -82,14 +128,13 @@ Open a new shell afterwards and run `script/verify`. To undo the migration,
 run `~/.dev-setup/script/migrate-dotfiles --rollback`. Once you are satisfied,
 remove the stale links it reports and archive `~/.dotfiles`.
 
-`script/setup` refuses to run until the migration is done, because its
-`rcup -f` would otherwise force-replace links that still point to
-`~/.dotfiles`.
+`script/reconcile` refuses to link dotfiles until the migration is done.
 
 ## Automated changes
 
 The public `install` entry point clones this repository to `~/.dev-setup` and
-runs `script/bootstrap`. The bootstrap performs all of the following actions.
+runs `script/bootstrap`. On a Mac, `macos/bootstrap` performs all of the
+following actions.
 
 ### macOS and developer tools
 
@@ -103,7 +148,8 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
 
 ### Homebrew packages and applications
 
-`brew bundle` installs the formulae and casks declared in `macos/Brewfile`.
+`macos/packages` installs the formulae and casks declared in
+`macos/Brewfile` that are missing. Installed packages are not upgraded.
 
 ### Shell, dotfiles, and language tools
 
@@ -111,13 +157,16 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
   `/etc/shells` (using `sudo`, without duplicating an existing entry) and
   changes the current account's default login shell to it. The new shell
   applies to new terminal sessions.
-- Clones Bash-it to `~/.bash-it` with a shallow checkout. An existing checkout
-  and any local changes in it are preserved.
-- Runs `script/setup`, which runs `rcup` with `dotfiles/rcrc` to link the
-  shell, Git, editor, Ghostty, Rex, mise, Neovim, opencode, and other
-  configuration into the home directory, then installs the theme-sync launchd
-  agent.
-- Runs `mise install` using the dotfiles-managed global configuration.
+- Runs `script/reconcile`, which:
+  - clones Bash-it to `~/.bash-it` at the revision in `versions/bash-it` and
+    enables the components in `bash-it/components`. Bash-it's own installer is
+    never run, so it cannot replace the managed `~/.bash_profile`. A checkout
+    with local changes is never moved to another revision;
+  - links the shell, Git, editor, Ghostty, Rex, mise, Neovim, opencode, and
+    other configuration with rcm (see [Dotfiles](#dotfiles));
+  - installs the mise toolchain at the versions in `mise.lock`;
+  - installs the theme-sync launchd agent, reloading it only when its
+    definition changes.
 
 ### Security (`macos/security`)
 
@@ -157,11 +206,13 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
 
 ### Verification and reruns
 
-At the end, `script/verify` checks Homebrew dependencies, the login shell,
-Bash-it, dotfile links into this checkout, mise discovery, Dock contents,
-Caps Lock mapping, security settings, FileVault, macOS defaults, symbolic
-shortcuts, and pending software updates. Verification does not repair failed
-outcomes; it reports them and exits unsuccessfully.
+At the end, `macos/verify` checks Dock contents, Caps Lock mapping, security
+settings, FileVault, macOS defaults, symbolic shortcuts, and pending software
+updates. `script/verify` then checks Homebrew dependencies, the login shell,
+Bash-it, dotfile links, the installed mise toolchain, shell startup in
+interactive and non-interactive shells, and the theme-sync agent.
+Verification does not repair failed outcomes; it reports them and exits
+unsuccessfully.
 
 Existing Git checkouts and their local changes are preserved. The scripts do
 not clean packages, reset repositories, overwrite a non-Git path expected to
@@ -170,14 +221,95 @@ contain a checkout, or restart the Mac.
 ## Overrides
 
 - `DEV_SETUP_REPO_URL` and `DEV_SETUP_DIR` point the public installer at a fork
-  or a different checkout directory. `DOTFILES_DIRS` in `dotfiles/rcrc`
-  assumes `~/.dev-setup`; adjust it when using another location.
+  or a different checkout directory. `dotfiles/rcrc` uses `DEV_SETUP_DIR`
+  (default `~/.dev-setup`) to find the dotfiles; the lifecycle scripts set it
+  to their own checkout. Set it in the environment when running `rcup` by
+  hand from a checkout elsewhere.
 - `BASH_IT_REPO_URL` changes the Bash-it clone URL.
 - `BASH_IT_DIR` changes the Bash-it checkout location.
 - `RECOVERY_CONTACT` supplies the email address or phone shown at login. If it
   is omitted, the security script prompts for it. Never commit the value here.
 - `LEGACY_DOTFILES_DIR` changes the checkout `script/migrate-dotfiles` migrates
   from (default `~/.dotfiles`).
+
+## Everyday changes
+
+**Configuration** (dotfiles, Brewfile, `linux/packages.txt`, mise tools to
+add or remove): installed dotfiles are symlinks into this checkout, so edits
+take effect immediately on the machine where you make them. Run
+`script/reconcile` after adding files, packages or tools, then commit and
+push. Other machines pick the change up with `script/update`.
+
+**Upgrading tools** happens on the Mac, which loads every mise configuration
+file:
+
+1. `script/upgrade` resolves newer versions of the mise tools within their
+   specifiers (`latest`, or a major version such as `node = "26"`). It
+   installs them and records them, with checksums for every platform, in
+   `mise.lock`. It also pins Bash-it's newest upstream revision. Run
+   `script/upgrade tools` or `script/upgrade bash-it` for only one of them.
+2. Test: open a new shell, run `script/verify` and `test/run`.
+3. Approve: commit `mise.lock` and `versions/bash-it` and push.
+4. Distribute: `script/update` on every other machine and sandbox installs
+   exactly the approved versions.
+
+**Rolling back**: revert the commit (or `git checkout` the files before
+committing) and run `script/reconcile`. mise switches back to the previous
+locked versions, which stay installed until `mise prune`. Bash-it checks out
+the previous revision.
+
+Homebrew packages are not version-locked. `script/reconcile` only installs
+missing ones; upgrade them deliberately with `brew upgrade`.
+
+**Local changes on a machine** are never discarded. `script/update` refuses to
+pull over uncommitted changes to tracked files or a diverged branch.
+`script/reconcile` refuses to replace a file that rcm does not manage, and
+stops listing the conflicts instead.
+
+## Dotfiles
+
+`dotfiles/rcrc` selects `tag-macos/` or `tag-linux/` by operating system, in
+addition to the shared files. Machine-local additions, such as a `sandbox`
+tag, go into `~/.rcrc.local` (for example `TAGS="$TAGS sandbox"`), which is
+not part of the repository.
+
+`script/reconcile` links missing dotfiles, and removes dangling links into
+`dotfiles/` that are left behind when a file moves or is deleted. It never
+replaces an existing file or a link that points elsewhere; it lists them and
+fails. Move such a file's contents into a local override (below) or into the
+repository, then rerun it.
+
+Local overrides that stay out of the repository:
+
+| File | Loaded by | Use |
+| --- | --- | --- |
+| `~/.bash_env.local` | `~/.bash_env` (every shell) | Machine-wide environment variables |
+| `~/.bash_profile.local` | `~/.bash_profile` (login shells) | Anything else for login shells |
+| `~/.aliases_local` | `~/.bashrc` (interactive shells) | Local aliases |
+| `~/.gitconfig.local` | `~/.gitconfig` | Git identity or credentials per machine |
+| `~/.rcrc.local` | `dotfiles/rcrc` | Extra rcm tags or excludes |
+| `mise.local.toml` | mise, per project | Project environment variables (below) |
+
+## Shell startup
+
+- `~/.bash_profile` (login shells) loads `~/.bashrc` and then
+  `~/.bash_profile.local`.
+- `~/.bashrc` loads `~/.bash_env` and, in interactive shells only, the
+  aliases, completions, fzf, Bash-it and the mise hook. Linux terminals and
+  Rex usually start non-login shells, which read only `~/.bashrc`.
+- `~/.bash_env` sets the environment and `PATH`. In order, PATH holds
+  `./bin`, `~/bin`, the mise shims, `~/.local/bin`, Homebrew, and the system
+  directories.
+
+Processes that never run the interactive mise hook find mise-managed tools
+through the shims: agents, editors, services and scripts that inherit the
+environment. Interactive shells run `mise activate`, which puts the
+tool directories in front and switches versions per project directory. While
+mise activates, `./bin` and `~/bin` are removed from PATH and re-added
+afterwards. This keeps project binstubs ahead of mise tools.
+
+Nothing is installed or updated during shell startup. An interactive login
+shell starts in about 170 ms, including inside large Git repositories.
 
 ## Package management
 

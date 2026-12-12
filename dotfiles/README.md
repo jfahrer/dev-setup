@@ -1,7 +1,7 @@
 # Dotfiles
 
 This directory is managed by [rcm](https://thoughtbot.github.io/rcm/) and is
-linked into the home directory by `script/setup` (see the
+linked into the home directory by `script/reconcile` (see the
 [repository README](../README.md)). `README.md` itself is excluded in `rcrc`.
 
 # Cheat sheets
