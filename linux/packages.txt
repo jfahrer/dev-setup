@@ -17,6 +17,7 @@ curl
 file
 git
 gnupg
+hostname
 less
 locales
 man-db

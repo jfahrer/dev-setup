@@ -34,6 +34,17 @@ if [[ ! -f /etc/apt/sources.list.d/mise.list ]]; then
   mise_repo_added=true
 fi
 
+# Some distributions build their own mise (Docker Hardened Images, used by
+# Docker sandboxes, do), with version numbers that sort above the vendor's.
+if [[ ! -f /etc/apt/preferences.d/mise ]]; then
+  printf '%s\n' \
+    'Package: mise' \
+    'Pin: origin mise.jdx.dev' \
+    'Pin-Priority: 1001' |
+    install_file 0644 /etc/apt/preferences.d/mise
+  mise_repo_added=true
+fi
+
 # Rex's documented apt setup (superlogical.com/rex/docs/linux/installation).
 if [[ ! -f /etc/apt/sources.list.d/rex.sources ]]; then
   progress "Adding the Rex apt repository"
@@ -61,7 +72,8 @@ if ((${#vendor_packages[@]} > 0)) || [[ -n "${mise_repo_added:-}${rex_repo_added
   progress "Installing ${vendor_packages[*]:-vendor packages}"
   as_root apt-get update -qq
   if ((${#vendor_packages[@]} > 0)); then
-    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${vendor_packages[@]}"
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      -o Dpkg::Options::=--force-confold "${vendor_packages[@]}"
   fi
 fi
 

@@ -1,7 +1,9 @@
 #!/bin/bash
 # Install the apt packages from linux/packages.txt that are missing, and make
 # sure the en_US.UTF-8 locale used by the shell exists. Installed packages are
-# not upgraded and nothing is removed.
+# not upgraded and nothing is removed. Configuration files changed on this
+# machine are kept (Docker sandboxes, for example, add their proxy's CA to
+# the certificate bundle).
 #
 # Usage: linux/packages [--check]   (--check: report only, change nothing)
 
@@ -75,14 +77,19 @@ fi
 if ((${#missing[@]} > 0)); then
   info "Installing: ${missing[*]}"
   as_root apt-get update -qq
-  as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+  as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+    -o Dpkg::Options::=--force-confold "${missing[@]}"
 else
   info "Every package in linux/packages.txt is installed"
 fi
 
 if ! locale_present; then
   info "Generating the en_US.UTF-8 locale"
-  as_root sed -i -E 's/^# *(en_US\.UTF-8 UTF-8)/\1/' /etc/locale.gen
-  grep -q '^en_US.UTF-8 UTF-8' /etc/locale.gen || printf 'en_US.UTF-8 UTF-8\n' | as_root tee -a /etc/locale.gen >/dev/null
+  # Some images (Docker Hardened Images, used by Docker sandboxes) ship the
+  # locales package without /etc/locale.gen.
+  if [[ -f /etc/locale.gen ]]; then
+    as_root sed -i -E 's/^# *(en_US\.UTF-8 UTF-8)/\1/' /etc/locale.gen
+  fi
+  grep -qs '^en_US.UTF-8 UTF-8' /etc/locale.gen || printf 'en_US.UTF-8 UTF-8\n' | as_root tee -a /etc/locale.gen >/dev/null
   as_root locale-gen >/dev/null
 fi

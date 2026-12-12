@@ -28,6 +28,12 @@ fresh_bash() {
     PATH=/usr/bin:/bin:/usr/sbin:/sbin "$login_bash" "$@" 2>/dev/null
 }
 
+# The last line a fresh shell prints. Interactive login shells may print a
+# banner first (Docker sandbox images do, from /etc/profile.d).
+fresh_bash_last_line() {
+  fresh_bash "$@" | tail -n 1
+}
+
 mise_install_dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/installs"
 mise_shims_dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
 
@@ -45,12 +51,12 @@ noninteractive_resolves_mise_tools() {
 
 binstubs_come_first() {
   local first
-  first="$(fresh_bash -lic 'printf %s "${PATH%%:*}"' </dev/null)"
+  first="$(fresh_bash_last_line -lic 'printf "\n%s" "${PATH%%:*}"' </dev/null)"
   [[ "$first" == ./bin ]]
 }
 
 bash_it_loads() {
-  [[ "$(fresh_bash -lic 'printf %s "${BASH_IT:-}"' </dev/null)" == "$BASH_IT_DIR" ]]
+  [[ "$(fresh_bash_last_line -lic 'printf "\n%s" "${BASH_IT:-}"' </dev/null)" == "$BASH_IT_DIR" ]]
 }
 
 shell_starts_cleanly() {
