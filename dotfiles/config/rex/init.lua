@@ -16,14 +16,14 @@ rex.action({
 	name = "tab_next_in_session",
 	title = "Next Tab in Session",
 	run = function(ctx, args)
-		tabs.cycle(1)
+		tabs.cycle(ctx, 1)
 	end,
 })
 rex.action({
 	name = "tab_previous_in_session",
 	title = "Previous Tab in Session",
 	run = function(ctx, args)
-		tabs.cycle(-1)
+		tabs.cycle(ctx, -1)
 	end,
 })
 rex.bind("ctrl+space>j", "tab_next_in_session")
@@ -37,7 +37,7 @@ rex.action({
 	title = "Go to Tab in Session",
 	args = { index = "number" },
 	run = function(ctx, args)
-		tabs.jump(args.index)
+		tabs.jump(ctx, args.index)
 	end,
 })
 for i = 1, 9 do
@@ -49,7 +49,7 @@ rex.action({
 	name = "tab_last_in_session",
 	title = "Last Tab in Session",
 	run = function(ctx, args)
-		tabs.last()
+		tabs.last(ctx)
 	end,
 })
 rex.bind("ctrl+space>l", "tab_last_in_session")
@@ -99,7 +99,7 @@ rex.action({
 	name = "pane_rotate",
 	title = "Rotate Split",
 	run = function(ctx, args)
-		return { rotated = panes.rotate() }
+		return { rotated = panes.rotate(ctx) }
 	end,
 })
 rex.bind("cmd+shift+o", "pane_rotate")
@@ -127,7 +127,7 @@ for key, dir in pairs(DIRS) do
 		if panes.nvim_focused(ctx) then
 			return false
 		end
-		panes.focus(dir)
+		panes.focus(ctx, dir)
 		return true
 	end)
 	rex.bind("cmd+shift+" .. key, "pane.move." .. dir)
@@ -135,7 +135,7 @@ for key, dir in pairs(DIRS) do
 		if panes.nvim_focused(ctx) then
 			return false
 		end
-		panes.resize(dir, 0.05)
+		panes.resize(ctx, dir, 0.05)
 		return true
 	end)
 end
@@ -148,7 +148,7 @@ rex.action({
 	title = "Focus Pane (with memory)",
 	args = { direction = "string" },
 	run = function(ctx, args)
-		return { moved = panes.focus(args.direction) }
+		return { moved = panes.focus(ctx, args.direction) }
 	end,
 })
 rex.action({
@@ -156,7 +156,7 @@ rex.action({
 	title = "Resize Pane Border",
 	args = { direction = "string", step = "number?" },
 	run = function(ctx, args)
-		return { resized = panes.resize(args.direction, args.step or 0.05) }
+		return { resized = panes.resize(ctx, args.direction, args.step or 0.05) }
 	end,
 })
 
@@ -184,12 +184,13 @@ rex.bind("ctrl+space>t", "theme_toggle")
 
 -- Sessions.
 
--- cmd+j: fzf directory picker that opens or creates a session (lib/sessions.lua).
+-- cmd+j: directory picker that opens or creates a session, on the Mac or in a
+-- sandbox (lib/sessions.lua).
 rex.action({
 	name = "session_from_dir",
 	title = "Open Session for Directory",
 	run = function(ctx, args)
-		sessions.pick_dir()
+		sessions.pick_dir(ctx)
 	end,
 })
 rex.bind("cmd+j", "session_from_dir")

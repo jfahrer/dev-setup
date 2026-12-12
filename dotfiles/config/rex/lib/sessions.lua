@@ -1,24 +1,106 @@
 -- Session helpers.
+local server = require("lib.server")
 local M = {}
 
--- fzf over the directories in $WS and ~ in a floating terminal, then switch to the
--- session named after the chosen directory, creating it there if needed (like the old
--- tmux prefix K with `tat`). The work is done by ~/.config/rex/session-picker.
-function M.pick_dir()
-	local _, err = rex.session.new_layer({
+local T = "com.superlogical.terminal"
+
+-- The directories in ~/workspace and ~ on the session's server, as picker items
+-- ({ id = absolute path, title = path shown with ~ }), and that server's home.
+local function dir_items(S, ctx)
+	local items, seen, home = {}, {}, nil
+	for _, dir in ipairs({ "~/workspace", "~" }) do
+		local ok, res = pcall(S.block.call, T, "list_dir", { block_id = ctx.block_id, path = dir })
+		if ok and res and res.status == "ok" then
+			home = home or (res.home ~= "" and res.home) or nil
+			local names = {}
+			for _, e in ipairs(res.entries or {}) do
+				names[#names + 1] = e.name
+			end
+			table.sort(names)
+			for _, name in ipairs(names) do
+				local path = res.path .. "/" .. name
+				if not seen[path] then
+					seen[path] = true
+					local title = path
+					if home and path:sub(1, #home + 1) == home .. "/" then
+						title = "~" .. path:sub(#home + 1)
+					end
+					items[#items + 1] = { id = path, title = title }
+				end
+			end
+		end
+	end
+	return items, home
+end
+
+-- The session named after dir on server S (its basename, dots included),
+-- created there in dir if needed.
+local function session_for_dir(S, dir)
+	local name = dir:match("([^/]+)/*$") or dir
+	local list = S.call("session.list", {})
+	for _, s in ipairs(list and list.sessions or {}) do
+		if s.label == name then
+			return s.session_id
+		end
+	end
+	local created, err = S.call("session.create", {
+		label = name,
+		initial_windows = { { layout = { block = { flavor = T .. ".shell", options = { cwd = dir } } } } },
+	})
+	if not created then
+		error(err, 0)
+	end
+	return created.session_id
+end
+
+-- The fzf picker in a floating terminal on the session's server
+-- (~/.config/rex/session-picker), for apps that can't show rex.ui prompts. It can
+-- only switch to the session it picks when the app's Remote Control is on.
+local function fzf_picker(S, home)
+	local _, err = S.session.new_layer({
 		bounds = { 0.15, 0.1, 0.7, 0.6 },
 		focus = true,
 		layout = {
 			block = {
-				flavor = "com.superlogical.terminal.shell",
+				flavor = T .. ".shell",
 				label = "session picker",
-				options = { command = { os.getenv("HOME") .. "/.config/rex/session-picker" } },
+				options = { command = { (home or os.getenv("HOME")) .. "/.config/rex/session-picker" } },
 			},
 		},
 	})
 	if err ~= nil then
 		error(err, 0)
 	end
+end
+
+-- cmd+j: pick a directory in ~/workspace or ~ on the server of the current session
+-- (the Mac, or a sandbox), then switch to the session named after it, creating it
+-- there if needed (like the old tmux prefix K with `tat`). The switch comes from the
+-- key press, so it works with the app's Remote Control off, but only for sessions on
+-- the Mac: the app can't select another host's session by ID.
+function M.pick_dir(ctx)
+	local S = server.of(ctx)
+	local items, home = dir_items(S, ctx)
+	local res, err = rex.ui.pick({ title = "Open session for directory", items = items })
+	if res == nil then
+		if err ~= nil then
+			fzf_picker(S, home) -- this app can't show the prompt
+		end
+		return
+	end
+	if type(res) == "table" and res.cancelled then
+		return
+	end
+	local dir = type(res) == "string" and res or (res.ids and res.ids[1]) or res.id
+	if not dir then
+		return
+	end
+	local sid = session_for_dir(S, dir)
+	if ctx.server then
+		-- The app looks up session.select IDs on the Mac's server only.
+		error("Session for " .. dir .. " is ready on " .. ctx.server .. "; pick it in the sidebar", 0)
+	end
+	rex.client.queue("session.select", { session_id = sid })
 end
 
 return M

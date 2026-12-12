@@ -9,7 +9,14 @@ M.light = "TokyoNight Day"
 M.dark = "TokyoNight Night"
 
 function M.toggle()
-	local res = rex.exec({ os.getenv("HOME") .. "/bin/theme", "toggle" })
+	local script = os.getenv("HOME") .. "/bin/theme"
+	local f = io.open(script, "r")
+	if not f then
+		-- ~/bin/theme is macOS-only (tag-macos). On a sandbox's server, toggle on the Mac.
+		error("theme toggle needs " .. script .. ", which only the Mac has", 0)
+	end
+	f:close()
+	local res = rex.exec({ script, "toggle" })
 	local mode = res and res.stdout and res.stdout:match("^%s*(%a+)")
 	if not (res and res.ok) or (mode ~= "light" and mode ~= "dark") then
 		error("~/bin/theme toggle failed (" .. tostring(res and res.code) .. "): " .. tostring(res and res.stderr), 0)

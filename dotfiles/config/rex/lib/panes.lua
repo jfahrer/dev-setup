@@ -3,12 +3,26 @@
 -- focus: when several panes border the current one in a direction, go to the one used
 -- most recently, so ctrl+h then ctrl+l returns to the pane you came from. No wrapping.
 -- resize: move the nearest border on that axis toward the direction.
+--
+-- Every function takes the action's ctx and works on the server that holds its
+-- session (lib/server.lua), so the bindings work in sandbox sessions too.
+local server = require("lib.server")
 local M = {}
 
 local EPS = 1e-4
--- The Rex CLI (the server doesn't set REX_BIN_DIR; /opt/homebrew/bin/rex is another tool).
-local REX_CLI = os.getenv("HOME")
-	.. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+-- The Rex CLI. The server doesn't set REX_BIN_DIR, and on macOS /opt/homebrew/bin/rex is
+-- another tool, so use the CLI inside the Rex app there; Linux servers (sandboxes) have
+-- it at /usr/bin/rex from the Rex apt package.
+local REX_CLI = (function()
+	local mac = os.getenv("HOME")
+		.. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+	local f = io.open(mac, "r")
+	if f then
+		f:close()
+		return mac
+	end
+	return "/usr/bin/rex"
+end)()
 local mru, tick = {}, 0 -- block_id -> last time we saw it focused
 
 local function touch(id)
@@ -70,8 +84,8 @@ end
 
 -- The session view, the focused pane, and (when it is tiled) all tiled panes, the
 -- focused pane's entry among them, and the layout tree.
-local function focused_layout()
-	local view = rex.session.view({})
+local function focused_layout(S)
+	local view = S.session.view({})
 	local win
 	for _, w in ipairs(view and view.windows or {}) do
 		if w.window_id == view.active_window_id then
@@ -93,13 +107,14 @@ local function focused_layout()
 end
 
 -- Move focus one pane in dir. Returns true if focus moved.
-function M.focus(dir)
-	local view, cur, panes, here = focused_layout()
+function M.focus(ctx, dir)
+	local S = server.of(ctx)
+	local view, cur, panes, here = focused_layout(S)
 	touch(cur)
 
 	-- Floating or zoomed pane: let Rex decide.
 	if not here or view.zoomed_block_id or view.tiled_zoomed_block_id then
-		rex.session.focus_direction({ direction = dir, wrap = false })
+		S.session.focus_direction({ direction = dir, wrap = false })
 		return true
 	end
 
@@ -129,15 +144,16 @@ function M.focus(dir)
 	if not best then
 		return false
 	end
-	rex.session.focus_block({ block_id = best })
+	S.session.focus_block({ block_id = best })
 	touch(best)
 	return true
 end
 
 -- Move the nearest border on dir's axis toward dir by step (a fraction of that
 -- split). Returns true if a border moved.
-function M.resize(dir, step)
-	local view, cur, _, here, root = focused_layout()
+function M.resize(ctx, dir, step)
+	local S = server.of(ctx)
+	local view, cur, _, here, root = focused_layout(S)
 	if not here then
 		return false
 	end
@@ -162,7 +178,7 @@ function M.resize(dir, step)
 	end
 	local delta = (dir == "left" or dir == "up") and -step or step
 	local ratio = math.max(0.05, math.min(0.95, (found.ratio or 0.5) + delta))
-	local _, err = rex.call("session.resize_pane", {
+	local _, err = S.call("session.resize_pane", {
 		session_id = view.session_id,
 		direction = want,
 		ratio = ratio,
@@ -176,8 +192,8 @@ function M.resize(dir, step)
 end
 
 -- The focused pane's block ID (falls back to the context's block).
-local function focused_block(ctx)
-	local view = rex.session.view({})
+local function focused_block(S, ctx)
+	local view = S.session.view({})
 	local id = ctx and ctx.block_id
 	for _, w in ipairs(view and view.windows or {}) do
 		if w.window_id == view.active_window_id then
@@ -189,7 +205,8 @@ end
 
 -- Is nvim the foreground program of the focused pane?
 function M.nvim_focused(ctx)
-	local ok, res = pcall(rex.block.call, "com.superlogical.terminal", "process", { block_id = focused_block(ctx) })
+	local S = server.of(ctx)
+	local ok, res = pcall(S.block.call, "com.superlogical.terminal", "process", { block_id = focused_block(S, ctx) })
 	local name = ok and res and res.foreground and res.foreground.name or ""
 	return name == "nvim"
 end
@@ -197,8 +214,9 @@ end
 -- Split down unless the pane is more than max_ratio times as wide as it is tall (in
 -- pixels). Full screen splits down first, then the wide halves split right, and so on.
 function M.split_smart(ctx, max_ratio)
+	local S = server.of(ctx)
 	local dir = "down"
-	local ok, s = pcall(rex.block.call, "com.superlogical.terminal", "size", { block_id = focused_block(ctx) })
+	local ok, s = pcall(S.block.call, "com.superlogical.terminal", "size", { block_id = focused_block(S, ctx) })
 	if ok and s and s.rows and s.rows > 0 then
 		local w = s.columns * (s.cell_width_px or 1)
 		local h = s.rows * (s.cell_height_px or 2)
@@ -212,14 +230,14 @@ end
 
 -- The working directory to start a new shell in: the pane's reported directory, else
 -- the directory of the program running in it.
-local function pane_cwd(id)
+local function pane_cwd(S, id)
 	local T = "com.superlogical.terminal"
-	local ok, p = pcall(rex.block.call, T, "pwd", { block_id = id })
+	local ok, p = pcall(S.block.call, T, "pwd", { block_id = id })
 	local dir = ok and p and (p.path or p.pwd or p.cwd)
 	if dir and dir ~= "" then
 		return dir
 	end
-	local pok, proc = pcall(rex.block.call, T, "process", { block_id = id })
+	local pok, proc = pcall(S.block.call, T, "process", { block_id = id })
 	if pok and proc then
 		return (proc.foreground and proc.foreground.cwd) or (proc.child and proc.child.cwd)
 	end
@@ -228,7 +246,7 @@ end
 -- With Autobalance Splits on, the app evens panes out right after the layout changes.
 -- Set the border between before and after back to ratio once it has. Config actions
 -- have no timers, so a background shell does it.
-local function reassert_ratio(session_id, direction, before, after, ratio)
+local function reassert_ratio(ctx, session_id, direction, before, after, ratio)
 	local req = rex.json.encode({
 		session_id = session_id,
 		direction = direction,
@@ -236,13 +254,18 @@ local function reassert_ratio(session_id, direction, before, after, ratio)
 		before_block_id = before,
 		after_block_id = after,
 	})
-	rex.exec({
+	-- $1 is the request; the rest are the CLI's server arguments.
+	local cmd = {
 		"/bin/sh",
 		"-c",
-		'(sleep 0.3; "$0" api call session.resize_pane "$1") >/dev/null 2>&1 &',
+		'(sleep 0.3; req=$1; shift; "$0" "$@" api call session.resize_pane "$req") >/dev/null 2>&1 &',
 		REX_CLI,
 		req,
-	})
+	}
+	for _, a in ipairs(server.cli_args(ctx)) do
+		cmd[#cmd + 1] = a
+	end
+	rex.exec(cmd)
 end
 
 -- Runner: one full-width shell along the bottom of each tab, labelled "runner", for
@@ -288,14 +311,14 @@ end
 
 -- Open the runner below everything in the tab, in the directory of pane cur.
 -- With focus false, cur keeps the focus.
-local function open_runner(view, w, root, cur, focus)
+local function open_runner(S, ctx, view, w, root, cur, focus)
 	local block = { flavor = "com.superlogical.terminal.shell", label = RUNNER_LABEL }
-	local cwd = pane_cwd(cur)
+	local cwd = pane_cwd(S, cur)
 	if cwd then
 		block.options = { cwd = cwd }
 	end
 	local ratio = 1 - M.RUNNER_SIZE
-	local res, err = rex.call("session.new_split", {
+	local res, err = S.call("session.new_split", {
 		session_id = view.session_id,
 		anchor_id = root.split and root.split.split_id or root.block_id,
 		direction = "vertical",
@@ -312,14 +335,15 @@ local function open_runner(view, w, root, cur, focus)
 	end
 	local runner = res.block_ids and res.block_ids[1]
 	if runner then
-		reassert_ratio(view.session_id, "vertical", first_leaf(root), runner, ratio)
+		reassert_ratio(ctx, view.session_id, "vertical", first_leaf(root), runner, ratio)
 	end
 	return runner
 end
 
 -- cmd+shift+i: open the runner, or focus it if this tab has one.
 function M.runner_open(ctx)
-	local view = rex.session.view({})
+	local S = server.of(ctx)
+	local view = S.session.view({})
 	local w = active_window(view)
 	local runner, root = find_runner(w)
 	if not root then
@@ -328,10 +352,10 @@ function M.runner_open(ctx)
 	if runner then
 		if w.focused_block_id ~= runner then
 			came_from[w.window_id] = w.focused_block_id
-			rex.session.focus_block({ block_id = runner })
+			S.session.focus_block({ block_id = runner })
 		end
 	else
-		open_runner(view, w, root, focused_block(ctx), true)
+		open_runner(S, ctx, view, w, root, focused_block(S, ctx), true)
 	end
 end
 
@@ -339,27 +363,29 @@ end
 -- action was run for, e.g. `rex do -b "$REX_BLOCK" runner_run`), opening the runner
 -- without taking the focus if the tab has none. Used by vim-test in nvim.
 function M.runner_run(ctx, command)
-	local view = rex.session.view({})
-	local from = ctx and ctx.block_id or focused_block(ctx)
+	local S = server.of(ctx)
+	local view = S.session.view({})
+	local from = ctx and ctx.block_id or focused_block(S, ctx)
 	local w = window_of(view, from) or active_window(view)
 	local runner, root = find_runner(w)
 	if not root then
 		error("runner_run: no tiled layout in this tab", 0)
 	end
 	if not runner then
-		runner = open_runner(view, w, root, from, false)
+		runner = open_runner(S, ctx, view, w, root, from, false)
 	end
 	if not runner then
 		error("runner_run: could not open the runner", 0)
 	end
-	rex.block.call("com.superlogical.terminal", "write", { block_id = runner, data = command .. "\r" })
+	S.block.call("com.superlogical.terminal", "write", { block_id = runner, data = command .. "\r" })
 	return runner
 end
 
 -- cmd+': focus the runner zoomed to fill the tab (opening it if needed). In the
 -- zoomed runner, restore the layout and go back to the pane you came from.
 function M.runner_toggle(ctx)
-	local view = rex.session.view({})
+	local S = server.of(ctx)
+	local view = S.session.view({})
 	local w = active_window(view)
 	local runner, root = find_runner(w)
 	if not root then
@@ -369,23 +395,23 @@ function M.runner_toggle(ctx)
 	local zoomed = w.tiled_zoomed_block_id or w.zoomed_block_id or view.tiled_zoomed_block_id or view.zoomed_block_id
 
 	if runner and w.focused_block_id == runner and zoomed == runner then
-		rex.call("session.zoom_block", { session_id = sid, block_id = runner, zoom = false })
+		S.call("session.zoom_block", { session_id = sid, block_id = runner, zoom = false })
 		local back = came_from[w.window_id]
-		local ok = back and pcall(rex.session.focus_block, { block_id = back })
+		local ok = back and pcall(S.session.focus_block, { block_id = back })
 		if not ok then
 			-- The pane we came from is gone: go to the one above the runner.
-			rex.session.focus_direction({ direction = "up", wrap = false })
+			S.session.focus_direction({ direction = "up", wrap = false })
 		end
 		return
 	end
 
 	if not runner then
-		runner = open_runner(view, w, root, focused_block(ctx), true)
+		runner = open_runner(S, ctx, view, w, root, focused_block(S, ctx), true)
 	elseif w.focused_block_id ~= runner then
 		came_from[w.window_id] = w.focused_block_id
 	end
 	if runner then
-		local _, err = rex.call("session.zoom_block", { session_id = sid, block_id = runner, zoom = true })
+		local _, err = S.call("session.zoom_block", { session_id = sid, block_id = runner, zoom = true })
 		if err ~= nil then
 			error(err, 0)
 		end
@@ -395,8 +421,9 @@ end
 -- Rotate the split around the focused pane: stacked becomes side by side and back,
 -- keeping the order and sizes. Works when the pane's neighbour in that split is a
 -- single pane (Rex can only place a pane beside another pane, not beside a group).
-function M.rotate()
-	local view, cur, _, here, root = focused_layout()
+function M.rotate(ctx)
+	local S = server.of(ctx)
+	local view, cur, _, here, root = focused_layout(S)
 	if not here then
 		return false
 	end
@@ -434,7 +461,7 @@ function M.rotate()
 
 	if other.block_id then
 		-- A single pane: place it beside this one in the other direction.
-		check(rex.call("session.move_block", {
+		check(S.call("session.move_block", {
 			session_id = sid,
 			block_id = other.block_id,
 			anchor_block_id = cur,
@@ -446,7 +473,7 @@ function M.rotate()
 		-- A group: Rex can place a pane beside a pane but not beside a group, though it
 		-- can create one there. Open a placeholder beside the group, swap this pane into
 		-- its place, and close the placeholder (now where this pane was).
-		local res = check(rex.call("session.new_split", {
+		local res = check(S.call("session.new_split", {
 			session_id = sid,
 			anchor_id = other.split.split_id,
 			direction = dir,
@@ -455,16 +482,16 @@ function M.rotate()
 			layout = { block = { flavor = "com.superlogical.terminal.shell", label = "rotate" } },
 		}))
 		local placeholder = res.block_ids[1]
-		check(rex.call("session.swap_blocks", { session_id = sid, block_id = cur, other_block_id = placeholder }))
-		check(rex.call("block.close", { session_id = sid, block_id = placeholder, undoable = false }))
+		check(S.call("session.swap_blocks", { session_id = sid, block_id = cur, other_block_id = placeholder }))
+		check(S.call("block.close", { session_id = sid, block_id = placeholder, undoable = false }))
 	end
 
-	rex.session.focus_block({ block_id = cur })
+	S.session.focus_block({ block_id = cur })
 	local before, after = cur, other.block_id or first_leaf(other)
 	if not cur_before then
 		before, after = after, cur
 	end
-	reassert_ratio(sid, dir, before, after, ratio)
+	reassert_ratio(ctx, sid, dir, before, after, ratio)
 	return true
 end
 
