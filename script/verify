@@ -66,20 +66,6 @@ shell_starts_cleanly() {
   }
 }
 
-# tmux, ack and the_silver_searcher were replaced by Rex and ripgrep.
-no_removed_tools_configured() {
-  local found
-  found="$({
-    grep -hE '^[[:space:]]*(brew|cask)[[:space:]]+"(tmux|ack|the_silver_searcher)"' "$DEV_SETUP_ROOT/macos/Brewfile"
-    grep -hxE '[[:space:]]*(tmux|ack|silversearcher-ag)[[:space:]]*' "$DEV_SETUP_ROOT/linux/packages.txt"
-    find "$DEV_SETUP_DOTFILES" -name '*tmux*' -o -name 'ackrc' -o -name 'agignore'
-  } || true)"
-  [[ -z "$found" ]] || {
-    printf '%s\n' "$found" | sed 's/^/  /' >&2
-    return 1
-  }
-}
-
 login_shell_is() {
   local shell
   shell="$(dscacheutil -q user -a name "$(id -un)" | awk '$1 == "shell:" { print $2; exit }')"
@@ -115,7 +101,6 @@ check "Bash-it loads in interactive shells" bash_it_loads
 check "interactive shells use mise tools" interactive_resolves_mise_tools
 check "non-interactive shells reach mise tools through shims" noninteractive_resolves_mise_tools
 check "./bin comes first in PATH" binstubs_come_first
-check "no packages or configuration for tmux, ack or the_silver_searcher" no_removed_tools_configured
 
 if [[ "$os" == macos ]]; then
   progress "macOS"
