@@ -1,38 +1,94 @@
-# dev-mac
+# dev-setup
 
-Bootstrap a personal Mac with Homebrew, public dotfiles, `rcm`, and `mise`.
-Scripts are safe to rerun: they do not clean packages, overwrite conflicting
-files, reset Git changes, or restart the Mac.
+The single source of truth for my personal development environment: dotfiles,
+shared tooling configuration, and macOS provisioning.
 
-The bootstrap installs a modern Bash from Homebrew and sets it as the default
-login shell.
+It consolidates two earlier repositories, whose complete histories are
+preserved here:
 
-## Install
+- [jfahrer/dotfiles](https://github.com/jfahrer/dotfiles) (now `dotfiles/`)
+- [jfahrer/dev-mac](https://github.com/jfahrer/dev-mac) (now `macos/` and
+  `script/`)
 
-Run the public entry point on a new Mac:
+Scripts are safe to rerun: they do not clean packages, reset Git changes, or
+restart the Mac.
+
+## Layout
+
+```
+dev-setup/
+├── install              # Public entry point: clone to ~/.dev-setup, run script/bootstrap
+├── dotfiles/            # rcm-managed dotfiles (DOTFILES_DIRS in dotfiles/rcrc)
+├── macos/               # macOS-only provisioning
+│   ├── Brewfile
+│   ├── MANUAL.md        # Manual steps after bootstrap
+│   ├── defaults         # Keyboard, Spotlight, Dock, clock, ... preferences
+│   ├── security         # Touch ID sudo, firewall, FileVault, login message
+│   ├── theme-sync       # Installs the dark-notify launchd agent
+│   └── launchd/
+└── script/
+    ├── bootstrap        # Full machine provisioning (macOS only for now)
+    ├── setup            # Link dotfiles with rcm and install theme-sync
+    ├── verify           # Read-only verification
+    └── migrate-dotfiles # One-time move of symlinks from ~/.dotfiles
+```
+
+Only `dotfiles/` is linked into the home directory. Provisioning code lives
+outside it, so rcm never sees it.
+
+## Install on a new Mac
 
 ```sh
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/jfahrer/dev-mac/main/install)"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/jfahrer/dev-setup/main/install)"
 ```
 
 To inspect everything before running it:
 
 ```sh
-git clone https://github.com/jfahrer/dev-mac.git ~/.dev-mac
-less ~/.dev-mac/script/bootstrap
-~/.dev-mac/script/bootstrap
+git clone https://github.com/jfahrer/dev-setup.git ~/.dev-setup
+less ~/.dev-setup/script/bootstrap
+~/.dev-setup/script/bootstrap
 ```
 
 The bootstrap may stop for the Xcode Command Line Tools dialog. Let it finish,
 then rerun the same command. Homebrew, `sudo`, FileVault, and the recovery
 contact also require visible interaction.
 
-After bootstrap, follow [MANUAL.md](MANUAL.md). You can run the read-only
-verification again at any time with `~/.dev-mac/script/verify`.
+After bootstrap, follow [macos/MANUAL.md](macos/MANUAL.md). You can run the
+read-only verification again at any time with `~/.dev-setup/script/verify`.
+
+## Migrating from ~/.dotfiles
+
+Machines set up before the consolidation have their dotfiles linked to the
+separate `~/.dotfiles` checkout. Move those links to this repository with:
+
+```sh
+git clone https://github.com/jfahrer/dev-setup.git ~/.dev-setup
+~/.dev-setup/script/migrate-dotfiles --dry-run   # review first
+~/.dev-setup/script/migrate-dotfiles
+```
+
+The migration:
+
+- refuses to run while `~/.dotfiles` has modified or untracked files that are
+  not in this repository; commit or copy them over first;
+- replaces only symlinks that point into `~/.dotfiles`, including the
+  `~/.config/nvim` and `~/.config/rex` directory links and `~/.rcrc`;
+- leaves regular files, symlinks pointing elsewhere, missing links, and stale
+  links untouched and lists them;
+- never modifies or deletes `~/.dotfiles`.
+
+Open a new shell afterwards and run `script/verify`. To undo the migration,
+run `~/.dev-setup/script/migrate-dotfiles --rollback`. Once you are satisfied,
+remove the stale links it reports and archive `~/.dotfiles`.
+
+`script/setup` refuses to run until the migration is done, because its
+`rcup -f` would otherwise force-replace links that still point to
+`~/.dotfiles`.
 
 ## Automated changes
 
-The public `install` entry point clones this repository to `~/.dev-mac` and
+The public `install` entry point clones this repository to `~/.dev-setup` and
 runs `script/bootstrap`. The bootstrap performs all of the following actions.
 
 ### macOS and developer tools
@@ -47,8 +103,7 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
 
 ### Homebrew packages and applications
 
-`brew bundle` installs the formulae declared in `Brewfile`.
-
+`brew bundle` installs the formulae and casks declared in `macos/Brewfile`.
 
 ### Shell, dotfiles, tmux, and language tools
 
@@ -58,18 +113,16 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
   applies to new terminal sessions.
 - Clones Bash-it to `~/.bash-it` with a shallow checkout. An existing checkout
   and any local changes in it are preserved.
-- Clones the public dotfiles repository to `~/.dotfiles`. Its `script/setup`
-  runs `rcup`, which links the repository-managed shell, Git, editor, tmux,
-  Ghostty, mise, Neovim, opencode, and other configuration into the home
-  directory according to its `rcrc`. Existing dotfiles are handled by `rcm`.
+- Runs `script/setup`, which runs `rcup` with `dotfiles/rcrc` to link the
+  shell, Git, editor, tmux, Ghostty, Rex, mise, Neovim, opencode, and other
+  configuration into the home directory, then installs the theme-sync launchd
+  agent.
 - Clones tmux plugin manager to `~/.tmux/plugins/tpm` and runs its
   `install_plugins` command. This installs the plugins declared by the
   dotfiles-managed `.tmux.conf`.
-- Runs `mise install` using the dotfiles-managed global configuration. The
-  current configuration installs Go latest, Node 24.3.0, Ruby 4.0.1, and Yarn
-  1.22.22.
+- Runs `mise install` using the dotfiles-managed global configuration.
 
-### Security
+### Security (`macos/security`)
 
 - Enables Touch ID authentication for `sudo` in `/etc/pam.d/sudo_local`,
   creating that file from Apple's template when necessary.
@@ -82,9 +135,9 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
   personal recovery key exists. When FileVault is newly enabled, the recovery
   key is written with mode `0600` to
   `~/Desktop/FileVault Recovery Key.txt`; it must then be moved to secure
-  storage as described in `MANUAL.md`.
+  storage as described in `macos/MANUAL.md`.
 
-### Keyboard and macOS preferences
+### Keyboard and macOS preferences (`macos/defaults`)
 
 - Sets keyboard repeat rate (`KeyRepeat = 2`).
 - Enables full keyboard access for controls (`AppleKeyboardUIMode = 3`).
@@ -108,10 +161,10 @@ runs `script/bootstrap`. The bootstrap performs all of the following actions.
 ### Verification and reruns
 
 At the end, `script/verify` checks Homebrew dependencies, the login shell,
-Bash-it, TPM, dotfile links, mise discovery, Dock contents, Caps Lock mapping,
-security settings, FileVault, macOS defaults, symbolic shortcuts, and pending
-software updates. Verification does not repair failed outcomes; it reports
-them and exits unsuccessfully.
+Bash-it, TPM, dotfile links into this checkout, mise discovery, Dock contents,
+Caps Lock mapping, security settings, FileVault, macOS defaults, symbolic
+shortcuts, and pending software updates. Verification does not repair failed
+outcomes; it reports them and exits unsuccessfully.
 
 Existing Git checkouts and their local changes are preserved. The scripts do
 not clean packages, reset repositories, overwrite a non-Git path expected to
@@ -119,20 +172,18 @@ contain a checkout, or restart the Mac.
 
 ## Overrides
 
-- `DOTFILES_REPO_URL` changes the dotfiles clone URL.
-- `DOTFILES_DIR` changes the dotfiles checkout location.
+- `DEV_SETUP_REPO_URL` and `DEV_SETUP_DIR` point the public installer at a fork
+  or a different checkout directory. `DOTFILES_DIRS` in `dotfiles/rcrc`
+  assumes `~/.dev-setup`; adjust it when using another location.
 - `BASH_IT_REPO_URL` changes the Bash-it clone URL.
 - `BASH_IT_DIR` changes the Bash-it checkout location.
 - `TPM_REPO_URL` changes the tmux plugin manager clone URL.
 - `TPM_DIR` changes the tmux plugin manager checkout location.
 - `RECOVERY_CONTACT` supplies the email address or phone shown at login. If it
   is omitted, the security script prompts for it. Never commit the value here.
-- `DEV_MAC_REPO_URL` and `DEV_MAC_DIR` can point the public installer at a fork
-  or a different checkout directory.
+- `LEGACY_DOTFILES_DIR` changes the checkout `script/migrate-dotfiles` migrates
+  from (default `~/.dotfiles`).
 
-The dotfiles repository owns shell/editor configuration, its `rcm` setup,
-Bash-it activation and component choices, and global mise configuration.
+## Cheat sheets
 
-This repository installs Bash-it at `~/.bash-it` without modifying local
-configs. It also installs the tmux plugin manager and the plugins declared by
-the dotfiles-managed tmux configuration.
+Key bindings are documented in [dotfiles/README.md](dotfiles/README.md).

@@ -1,15 +1,8 @@
 # Dotfiles
 
-## Setup
-Prerequisites:
-* git
-* [rcm](https://thoughtbot.github.io/rcm/)
-* [mise](https://mise.jdx.dev/)
-
-```bash
-git clone git@github.com:jfahrer/dotfiles ~/.dotfiles
-~/.dotfiles/script/setup
-```
+This directory is managed by [rcm](https://thoughtbot.github.io/rcm/) and is
+linked into the home directory by `script/setup` (see the
+[repository README](../README.md)). `README.md` itself is excluded in `rcrc`.
 
 # Cheat sheets
 ## Bash

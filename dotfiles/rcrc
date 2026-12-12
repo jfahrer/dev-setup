@@ -1,4 +1,4 @@
-EXCLUDES="README.md LICENSE"
+EXCLUDES="README.md"
 DOTFILES_DIRS="~/.dev-setup/dotfiles"
 UNDOTTED=bin
 SYMLINK_DIRS="nvim rex"
