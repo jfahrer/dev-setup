@@ -14,11 +14,10 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
 require_os linux
 
-# rcm: the sandbox tag, and no ~/.gitconfig link. sbx writes Git settings for
-# bind-mounted workspaces into ~/.gitconfig when it creates the sandbox, and
-# would write them through the link into this repository. The file stays
-# sbx's; Git reads the managed configuration through GIT_CONFIG_GLOBAL
-# (dotfiles/bash_env).
+# rcm: the sandbox tag, and no ~/.gitconfig link. sbx writes its own Git
+# settings (safe.directory, core.checkStat) into ~/.gitconfig when it creates
+# the sandbox, and would write them through the link into this repository.
+# The file stays sbx's and includes the managed configuration below.
 rcrc_local="$HOME/.rcrc.local"
 # shellcheck disable=SC2016 # expanded by rcm, which sources the file
 for line in 'TAGS="$TAGS sandbox"' 'EXCLUDES="$EXCLUDES gitconfig"'; do
@@ -29,6 +28,15 @@ for line in 'TAGS="$TAGS sandbox"' 'EXCLUDES="$EXCLUDES gitconfig"'; do
 done
 
 "$DEV_SETUP_ROOT/script/bootstrap"
+
+# Git reads the managed configuration through an include at the end of sbx's
+# ~/.gitconfig, so the managed settings win where both set one
+# (core.excludesFile). Every process sees it, not only login shells.
+managed_gitconfig="$DEV_SETUP_ROOT/dotfiles/gitconfig"
+if ! grep -qxF -- "$managed_gitconfig" <<<"$(git config --file "$HOME/.gitconfig" --get-all include.path)"; then
+  progress "Including $managed_gitconfig in ~/.gitconfig"
+  git config --file "$HOME/.gitconfig" --add include.path "$managed_gitconfig"
+fi
 
 # Codex's system configuration (sandbox/codex.toml): no shared background
 # server, no self-updates. A link, so script/update carries later changes.

@@ -51,13 +51,6 @@ if [ -r /etc/sandbox-persistent.sh ]; then
   . /etc/sandbox-persistent.sh
 fi
 
-# In Docker sandboxes ~/.gitconfig belongs to sbx (see sandbox/bootstrap), so
-# Git reads the managed configuration directly.
-if [ -n "${SANDBOX_ID:-}" ] && [ ! -L "$HOME/.gitconfig" ] &&
-  [ -r "${DEV_SETUP_DIR:-$HOME/.dev-setup}/dotfiles/gitconfig" ]; then
-  export GIT_CONFIG_GLOBAL="${DEV_SETUP_DIR:-$HOME/.dev-setup}/dotfiles/gitconfig"
-fi
-
 # In Docker sandboxes, opencode reaches oMLX on the Mac through sbx's proxy:
 # sandbox/opencode.json overrides its address in config/opencode/opencode.json.
 if [ -n "${SANDBOX_ID:-}" ]; then
