@@ -9,7 +9,8 @@
 # - Leaf's Rex plugin (command palette actions), written outside this
 #   repository and loaded by dotfiles/config/rex/init.lua;
 # - terminal-browser's agent skill (Leaf's browser), linked into the agents'
-#   skill directories.
+#   skill directories, and its launcher's sandbox adjustments for an install
+#   mise made before they existed.
 #
 # The files they write (~/.claude/settings.json, ~/.codex/hooks.json, skills in
 # ~/.claude/skills, ~/.codex/skills and ~/.agents/skills; terminal-browser also
@@ -65,12 +66,23 @@ agents_terminal_browser_current() {
     [[ "$(readlink "$HOME/.claude/skills/terminal-browser" 2>/dev/null)" == "$1/skills/default/terminal-browser" ]]
 }
 
+# mise adjusts terminal-browser's launcher for sandboxes when it installs it
+# (script/lib/terminal-browser-postinstall); an install from before that has
+# the plain launcher.
+agents_terminal_browser_adjusted() {
+  grep -qF 'dev-setup: sandbox adjustments' "$1/bin/terminal-browser" 2>/dev/null
+}
+
 agents_terminal_browser_apply() {
   local root
   root="$(agents_terminal_browser_root)" || {
     warn "terminal-browser is not installed (mise); skipping its agent skill."
     return 0
   }
+  if ! agents_terminal_browser_adjusted "$root"; then
+    MISE_TOOL_INSTALL_PATH="$root" "$DEV_SETUP_ROOT/script/lib/terminal-browser-postinstall" ||
+      warn "could not adjust terminal-browser's launcher for sandboxes."
+  fi
   if agents_terminal_browser_current "$root"; then
     info "terminal-browser's agent skill is current"
     return 0
@@ -118,9 +130,15 @@ agents_leaf_rex_current() {
 
 agents_in_sync() {
   local leaf root ok=0
-  if root="$(agents_terminal_browser_root)" && ! agents_terminal_browser_current "$root"; then
-    info "  terminal-browser's agent skill is missing or from another version" >&2
-    ok=1
+  if root="$(agents_terminal_browser_root)"; then
+    if ! agents_terminal_browser_adjusted "$root"; then
+      info "  terminal-browser's launcher lacks the sandbox adjustments" >&2
+      ok=1
+    fi
+    if ! agents_terminal_browser_current "$root"; then
+      info "  terminal-browser's agent skill is missing or from another version" >&2
+      ok=1
+    fi
   fi
   if command -v rex >/dev/null 2>&1 && [[ ! -s "$HOME/.claude/skills/rex/SKILL.md" ]]; then
     info "  Rex skill not installed for Claude Code" >&2

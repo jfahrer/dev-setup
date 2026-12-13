@@ -36,30 +36,11 @@
 - [ ] mac: Codex's shared background server is on, and it downloads its own
       releases (~/.codex/packages) past mise.lock. Turn it off like in
       sandboxes (/etc/codex/config.toml) unless the Codex app needs it.
-- [ ] browser (PROJECT.md Phase 12): terminal-browser 0.19.0 works in Rex on
-      the Mac, and (2026-12-12, by hand in coco) in a sandbox's Rex pane
-      too, given three things:
-      - WAYLAND_DISPLAY unset: sbx sets wayland-0 with no socket behind it.
-        Only with neither DISPLAY nor WAYLAND_DISPLAY does the CLI start
-        the daemon headless (--ozone-platform=headless); otherwise
-        Electron looks for an X server and exits. No Xvfb needed (setting
-        DISPLAY breaks it too). The daemon exiting 0 after 15 s is its
-        idle timeout when no pane attaches, not a failure.
-      - The sbx proxy CA (/usr/local/share/ca-certificates/proxy-ca.crt)
-        in Chromium's NSS database: `certutil -d sql:$HOME/.pki/nssdb -A
-        -t C,, -n "sbx proxy CA" -i ...` (libnss3-tools; create the db
-        with -N --empty-password). Without it every HTTPS page fails with
-        ERR_CERT_AUTHORITY_INVALID.
-      - libnss3, libnspr4, libgtk-3-0t64, libasound2t64, libgbm1,
-        libcups2t64, libxkbcommon0 (apt).
-      Hosts outside the policy show sbx's "Approval required" page.
-      Install from GitHub releases (zenbu-labs/terminal-browser, tag
-      vX.Y.Z; the repo also tags pixel-* and electron-*, so pin, don't
-      use latest); terminal-browser.sh's installer is blocked by the policy.
-      Then: mise config, libraries in linux/packages.txt, CA import and
-      WAYLAND_DISPLAY in sandbox setup, TERMINAL_BROWSER_NO_TELEMETRY=1,
-      skill links in the agents step. Check that Leaf's browser finds it.
-      Upstream: report the dangling WAYLAND_DISPLAY case (cf. #38).
+- [ ] browser: after a terminal-browser upgrade, check whether
+      script/lib/terminal-browser-postinstall is still needed (a dangling
+      WAYLAND_DISPLAY still blocks headless mode; agent-browser still treats
+      HTTP(S)_PROXY as a launch option) and drop what isn't. Not reported
+      upstream.
 - [ ] bash: Bash delete end of line not working (stty -a)
 - [ ] nvim: review flow
 

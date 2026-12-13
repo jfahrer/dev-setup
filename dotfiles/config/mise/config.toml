@@ -30,8 +30,9 @@ claude = "latest"
 opencode = "latest"
 "github:DeepanshuMishraa/leaf" = "latest"
 # Leaf's browser. The repository also tags pixel-v* and electron-v* releases,
-# so only plain v* tags count as versions.
-"github:zenbu-labs/terminal-browser" = { version = "latest", version_prefix = "v" }
+# so only plain v* tags count as versions. The postinstall step adjusts its
+# launcher for Docker sandboxes.
+"github:zenbu-labs/terminal-browser" = { version = "latest", version_prefix = "v", postinstall = '"${DEV_SETUP_DIR:-$HOME/.dev-setup}/script/lib/terminal-browser-postinstall"' }
 
 # Language runtimes, pinned
 node = "26.5.0"

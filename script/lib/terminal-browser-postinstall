@@ -1,0 +1,52 @@
+#!/bin/bash
+# mise runs this after it installs terminal-browser (Leaf's browser; see
+# dotfiles/config/mise/config.toml). It puts two adjustments for Docker
+# sandboxes at the start of the release's launcher, bin/terminal-browser.
+# Every way terminal-browser starts goes through that script: the mise shim,
+# Leaf, and the Rex panes terminal-browser opens itself (`open --split`,
+# resuming), which get the Rex server's environment rather than the caller's.
+#
+# - sbx announces a Wayland display in every sandbox, WAYLAND_DISPLAY=wayland-0,
+#   although no compositor listens. terminal-browser then skips its headless
+#   mode and Electron exits at once. The launcher drops the variable when its
+#   socket is missing. It stays for everything else: Neovim chooses sbx's
+#   wl-copy shim (the Mac clipboard) by it.
+# - `action` drives the open browser through the bundled agent-browser, which
+#   only talks to the browser's local debugging port, but takes the sbx proxy
+#   in HTTP(S)_PROXY for a launch option and launches a browser of its own.
+#   The launcher drops the proxy variables for `action` only; the browser
+#   keeps them for page loads.
+#
+# Neither applies outside a sandbox. Safe to run again; refuses a launcher
+# that isn't the plain sh script it expects.
+
+set -euo pipefail
+
+launcher="${MISE_TOOL_INSTALL_PATH:?run by mise after installing terminal-browser}/bin/terminal-browser"
+marker="# dev-setup: sandbox adjustments (script/lib/terminal-browser-postinstall)"
+
+grep -qxF "$marker" "$launcher" && exit 0
+if [[ "$(head -n 1 "$launcher")" != "#!/bin/sh" ]]; then
+  printf 'terminal-browser-postinstall: %s is not the expected sh launcher; not adjusted\n' "$launcher" >&2
+  exit 1
+fi
+
+{
+  printf '#!/bin/sh\n%s\n' "$marker"
+  cat <<'EOF'
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+  case "$WAYLAND_DISPLAY" in
+  /*) dev_setup_socket="$WAYLAND_DISPLAY" ;;
+  *) dev_setup_socket="${XDG_RUNTIME_DIR:-/nonexistent}/$WAYLAND_DISPLAY" ;;
+  esac
+  [ -S "$dev_setup_socket" ] || unset WAYLAND_DISPLAY
+  unset dev_setup_socket
+fi
+if [ "${1:-}" = action ]; then
+  unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+fi
+EOF
+  tail -n +2 "$launcher"
+} >"$launcher.dev-setup"
+chmod 755 "$launcher.dev-setup"
+mv "$launcher.dev-setup" "$launcher"

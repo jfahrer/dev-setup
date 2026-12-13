@@ -334,12 +334,14 @@ the Rex app, and trust Codex's hooks (`/hooks`).
 
 **Limitations:**
 
-- The browser in sandboxes needs two workarounds: sbx announces a Wayland
+- The browser in sandboxes needs workarounds. sbx announces a Wayland
   display that doesn't exist, which keeps terminal-browser from starting
-  headless, so the sandbox's `~/bin/terminal-browser`
-  (`dotfiles/tag-sandbox/bin`) hides it from terminal-browser alone (Neovim
-  needs it to reach the Mac clipboard); and Chromium only trusts the sbx
-  proxy's CA once `sandbox/startup` adds it to `~/.pki/nssdb`.
+  headless, and its proxy variables make `terminal-browser action` launch a
+  browser of its own; mise's postinstall adjusts terminal-browser's launcher
+  for both (`script/lib/terminal-browser-postinstall`), leaving the
+  variables to everything else (Neovim reaches the Mac clipboard through
+  them). Chromium trusts the sbx proxy's CA once `sandbox/startup` adds it to
+  `~/.pki/nssdb`.
 - Rex app: Remote Control applies to every host, so it stays off while
   sandboxes are connected; `Cmd-j` can't switch to a sandbox session.
 - Codex doesn't resume after a restart and its plan hook doesn't fire;
