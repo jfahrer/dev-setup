@@ -1,0 +1,19 @@
+#!/bin/sh
+# terminal-browser (Leaf's browser) from the mise toolchain, without the
+# Wayland display sbx announces in every sandbox. WAYLAND_DISPLAY=wayland-0 is
+# set although no compositor listens; terminal-browser then skips its headless
+# mode and Electron exits at once. The variable stays for everything else:
+# Neovim chooses sbx's wl-copy shim (the Mac clipboard) by it.
+#
+# ~/bin comes before the mise shims in shells and in Leaf's Rex palette
+# actions (dotfiles/config/rex/init.lua), so this runs instead of the shim.
+
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+  case "$WAYLAND_DISPLAY" in
+  /*) socket="$WAYLAND_DISPLAY" ;;
+  *) socket="${XDG_RUNTIME_DIR:-/nonexistent}/$WAYLAND_DISPLAY" ;;
+  esac
+  [ -S "$socket" ] || unset WAYLAND_DISPLAY
+fi
+
+exec "${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims/terminal-browser" "$@"

@@ -80,9 +80,14 @@ for runtime in node ruby; do
   if [[ "$actual" == *"$locked"* ]]; then pass "$runtime is the locked $locked"; else fail "$runtime '$actual', locked $locked"; fi
 done
 if as_user bash -lc 'command -v go' >/dev/null 2>&1; then fail "no global Go on Linux"; else pass "no global Go on Linux"; fi
-for tool in rex leaf claude codex; do
+for tool in rex leaf claude codex terminal-browser; do
   if as_user bash -lc "$tool --version || $tool version" >/dev/null 2>&1; then pass "$tool runs"; else fail "$tool runs"; fi
 done
+missing_libs="$(as_user bash -lc 'ldd "$(dirname "$(dirname "$(mise which terminal-browser)")")/electron/pixel"' 2>&1 | grep 'not found' || true)"
+if [[ -z "$missing_libs" ]]; then pass "terminal-browser finds its shared libraries"; else
+  fail "terminal-browser finds its shared libraries"
+  printf '%s\n' "$missing_libs"
+fi
 
 step "test suites inside the container"
 if as_user bash -lc "cd $repo && test/run lint dotfiles shell scripts" >/tmp/suites.log 2>&1; then

@@ -7,11 +7,15 @@
 # - Leaf's plan-review hooks and skills (plans open in Leaf before an agent
 #   builds) for the agents it finds;
 # - Leaf's Rex plugin (command palette actions), written outside this
-#   repository and loaded by dotfiles/config/rex/init.lua.
+#   repository and loaded by dotfiles/config/rex/init.lua;
+# - terminal-browser's agent skill (Leaf's browser), linked into the agents'
+#   skill directories.
 #
 # The files they write (~/.claude/settings.json, ~/.codex/hooks.json, skills in
-# ~/.claude/skills and ~/.agents/skills) are machine-local; both tools only
-# change what they manage and leave everything else in those files alone.
+# ~/.claude/skills, ~/.codex/skills and ~/.agents/skills; terminal-browser also
+# turns on terminal images in VS Code-style editors' settings.json, where
+# installed) are machine-local; the tools only change what they manage and
+# leave everything else in those files alone.
 # Leaf's hooks name the versioned Leaf binary, so `leaf agent setup` runs again
 # after an upgrade (Codex then asks to trust its changed hook once).
 # shellcheck shell=bash
@@ -37,6 +41,46 @@ agents_leaf_pending() {
   agents_run "$1" agent setup --dry-run | grep -E '^  (add|update) ' || true
 }
 
+# terminal-browser links its skill at the versioned path of its install, and
+# sets up again by itself on its first command after the version changes;
+# until then an upgrade would leave the links pointing at the removed version.
+# Its marker records the version it last set up for: without it, the next
+# command (`ls`, which starts nothing) sets up without the question
+# `terminal-browser setup` asks on the terminal. A declined skill
+# (skills-choice "no") stays declined.
+agents_terminal_browser_state() {
+  local state="${XDG_STATE_HOME:-}"
+  [[ "$state" == /* ]] || state="$HOME/.local/state"
+  printf '%s\n' "$state/terminal-browser"
+}
+
+agents_terminal_browser_root() {
+  local bin
+  bin="$(run_mise which terminal-browser 2>/dev/null)" || return 1
+  dirname "$(dirname "$bin")"
+}
+
+agents_terminal_browser_current() {
+  [[ "$(cat "$(agents_terminal_browser_state)/skills-choice" 2>/dev/null)" == no ]] ||
+    [[ "$(readlink "$HOME/.claude/skills/terminal-browser" 2>/dev/null)" == "$1/skills/default/terminal-browser" ]]
+}
+
+agents_terminal_browser_apply() {
+  local root
+  root="$(agents_terminal_browser_root)" || {
+    warn "terminal-browser is not installed (mise); skipping its agent skill."
+    return 0
+  }
+  if agents_terminal_browser_current "$root"; then
+    info "terminal-browser's agent skill is current"
+    return 0
+  fi
+  rm -f "$(agents_terminal_browser_state)/setup-version"
+  agents_run "$root/bin/terminal-browser" ls >/dev/null 2>&1 || true
+  agents_terminal_browser_current "$root" ||
+    warn "terminal-browser did not link its agent skill; run \`terminal-browser setup\`."
+}
+
 agents_apply() {
   local leaf
   if command -v rex >/dev/null 2>&1; then
@@ -44,6 +88,8 @@ agents_apply() {
   else
     warn "rex is not installed; skipping Rex's agent setup."
   fi
+
+  agents_terminal_browser_apply
 
   leaf="$(run_mise which leaf 2>/dev/null)" || {
     warn "leaf is not installed (mise); skipping Leaf's agent setup."
@@ -71,7 +117,11 @@ agents_leaf_rex_current() {
 }
 
 agents_in_sync() {
-  local leaf ok=0
+  local leaf root ok=0
+  if root="$(agents_terminal_browser_root)" && ! agents_terminal_browser_current "$root"; then
+    info "  terminal-browser's agent skill is missing or from another version" >&2
+    ok=1
+  fi
   if command -v rex >/dev/null 2>&1 && [[ ! -s "$HOME/.claude/skills/rex/SKILL.md" ]]; then
     info "  Rex skill not installed for Claude Code" >&2
     ok=1

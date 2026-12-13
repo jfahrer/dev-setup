@@ -244,7 +244,8 @@ rex.set("resume.trust.opencode-last", {
 -- Leaf: its command palette actions (Leaf: Review Diff, Open Document…, Open
 -- Browser, ...). script/reconcile installs Leaf's own plugin outside this repository
 -- (script/lib/agents.sh), for the locked Leaf version. The actions run `leaf` from
--- the mise shims, first in their PATH. In a session on a sandbox, the actions run
+-- the mise shims, behind only ~/bin, which holds the sandbox's terminal-browser
+-- wrapper (dotfiles/tag-sandbox/bin). In a session on a sandbox, the actions run
 -- leaf in the sandbox. Missing until the first reconcile.
 do
 	local home = os.getenv("HOME") or ""
@@ -253,7 +254,7 @@ do
 	local ok, leaf = pcall(dofile, data .. "/dev-setup/leaf-rex/plugins/leaf/init.lua")
 	if ok then
 		leaf.setup({
-			path = table.concat({ shims, home .. "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin" }, ":"),
+			path = table.concat({ home .. "/bin", shims, home .. "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin" }, ":"),
 		})
 	end
 end

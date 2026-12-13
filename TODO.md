@@ -37,15 +37,29 @@
       releases (~/.codex/packages) past mise.lock. Turn it off like in
       sandboxes (/etc/codex/config.toml) unless the Codex app needs it.
 - [ ] browser (PROJECT.md Phase 12): terminal-browser 0.19.0 works in Rex on
-      the Mac, but not in a sandbox: Electron starts headless (unset the
-      dangling WAYLAND_DISPLAY sbx sets), then the session closes at once
-      with status 0, with or without Xvfb. Needs libnss3, libnspr4,
-      libgtk-3-0t64, libasound2t64, libgbm1; installs from GitHub releases
-      with mise. Ask upstream. Not installed anywhere until it works in
-      sandboxes; then add it to the shared mise config with its libraries in
-      linux/packages.txt, TERMINAL_BROWSER_NO_TELEMETRY=1, and its skill
-      links (versioned paths) handled in the agents step. Leaf's browser
-      uses it automatically.
+      the Mac, and (2026-12-12, by hand in coco) in a sandbox's Rex pane
+      too, given three things:
+      - WAYLAND_DISPLAY unset: sbx sets wayland-0 with no socket behind it.
+        Only with neither DISPLAY nor WAYLAND_DISPLAY does the CLI start
+        the daemon headless (--ozone-platform=headless); otherwise
+        Electron looks for an X server and exits. No Xvfb needed (setting
+        DISPLAY breaks it too). The daemon exiting 0 after 15 s is its
+        idle timeout when no pane attaches, not a failure.
+      - The sbx proxy CA (/usr/local/share/ca-certificates/proxy-ca.crt)
+        in Chromium's NSS database: `certutil -d sql:$HOME/.pki/nssdb -A
+        -t C,, -n "sbx proxy CA" -i ...` (libnss3-tools; create the db
+        with -N --empty-password). Without it every HTTPS page fails with
+        ERR_CERT_AUTHORITY_INVALID.
+      - libnss3, libnspr4, libgtk-3-0t64, libasound2t64, libgbm1,
+        libcups2t64, libxkbcommon0 (apt).
+      Hosts outside the policy show sbx's "Approval required" page.
+      Install from GitHub releases (zenbu-labs/terminal-browser, tag
+      vX.Y.Z; the repo also tags pixel-* and electron-*, so pin, don't
+      use latest); terminal-browser.sh's installer is blocked by the policy.
+      Then: mise config, libraries in linux/packages.txt, CA import and
+      WAYLAND_DISPLAY in sandbox setup, TERMINAL_BROWSER_NO_TELEMETRY=1,
+      skill links in the agents step. Check that Leaf's browser finds it.
+      Upstream: report the dangling WAYLAND_DISPLAY case (cf. #38).
 - [ ] bash: Bash delete end of line not working (stty -a)
 - [ ] nvim: review flow
 

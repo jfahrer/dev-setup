@@ -186,6 +186,32 @@ checksum_source = "mise-versions"
 url = "https://github.com/DeepanshuMishraa/leaf/releases/download/v0.21.1/leaf-aarch64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/DeepanshuMishraa/leaf/releases/assets/856134010"
 
+[[tools."github:zenbu-labs/terminal-browser"]]
+version = "0.19.0"
+backend = "github:zenbu-labs/terminal-browser"
+specifiers = ["latest"]
+
+[tools."github:zenbu-labs/terminal-browser".options]
+version_prefix = "v"
+
+[tools."github:zenbu-labs/terminal-browser"."platforms.linux-arm64"]
+checksum = "sha256:3788d15c0c80c9db25e0acc4532a7f250b0c692079a8c9aaa517c4bf2d2d644f"
+checksum_source = "mise-versions"
+url = "https://github.com/zenbu-labs/terminal-browser/releases/download/v0.19.0/terminal-browser-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/zenbu-labs/terminal-browser/releases/assets/847856067"
+
+[tools."github:zenbu-labs/terminal-browser"."platforms.linux-x64"]
+checksum = "sha256:9244661b7905c52df1d54a7b1e8647b316ac81e3173c8b2971b6579772d1da7b"
+checksum_source = "mise-versions"
+url = "https://github.com/zenbu-labs/terminal-browser/releases/download/v0.19.0/terminal-browser-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/zenbu-labs/terminal-browser/releases/assets/847856065"
+
+[tools."github:zenbu-labs/terminal-browser"."platforms.macos-arm64"]
+checksum = "sha256:ea489bb64aa1b90edbe32b263e8f7ecc9da0e0fda38e200aa7efdb3c436b6e34"
+checksum_source = "mise-versions"
+url = "https://github.com/zenbu-labs/terminal-browser/releases/download/v0.19.0/terminal-browser-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/zenbu-labs/terminal-browser/releases/assets/847856062"
+
 [[tools.go]]
 version = "1.26.5"
 backend = "core:go"

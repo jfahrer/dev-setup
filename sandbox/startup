@@ -50,6 +50,27 @@ if ! grep -qxF -- "$managed_gitconfig" <<<"$(git config --file "$HOME/.gitconfig
   git config --file "$HOME/.gitconfig" --add include.path "$managed_gitconfig"
 fi
 
+# The sbx proxy intercepts HTTPS with its own CA, which sbx adds to the
+# system's certificates. Chromium (terminal-browser, Leaf's browser) reads
+# only its own database, ~/.pki/nssdb; without the CA there every HTTPS page
+# fails with ERR_CERT_AUTHORITY_INVALID. Checked on every start, in case sbx
+# changes its CA. certutil: libnss3-tools (linux/packages.txt).
+proxy_ca=/usr/local/share/ca-certificates/proxy-ca.crt
+nssdb="$HOME/.pki/nssdb"
+proxy_ca_name="sbx proxy CA"
+if [[ -r "$proxy_ca" ]] && command -v certutil >/dev/null 2>&1; then
+  want="$(sed '/-----/d' "$proxy_ca" | tr -d '\r\n')"
+  have="$({ certutil -d "sql:$nssdb" -L -n "$proxy_ca_name" -a 2>/dev/null || true; } | sed '/-----/d' | tr -d '\r\n')"
+  if [[ "$have" != "$want" ]]; then
+    progress "Trusting the sbx proxy's CA in $nssdb"
+    mkdir -p "$nssdb"
+    [[ -e "$nssdb/cert9.db" ]] || certutil -d "sql:$nssdb" -N --empty-password
+    certutil -d "sql:$nssdb" -D -n "$proxy_ca_name" >/dev/null 2>&1 || true
+    certutil -d "sql:$nssdb" -A -t "C,," -n "$proxy_ca_name" -i "$proxy_ca" ||
+      warn "could not add $proxy_ca to $nssdb; terminal-browser will reject HTTPS pages."
+  fi
+fi
+
 command -v rex >/dev/null 2>&1 || die "rex is not installed; run ~/.dev-setup/sandbox/bootstrap."
 
 if in_sandbox_env rex server status >/dev/null 2>&1; then

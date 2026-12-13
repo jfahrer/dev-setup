@@ -29,6 +29,9 @@ claude = "latest"
 "aqua:openai/codex" = "latest"
 opencode = "latest"
 "github:DeepanshuMishraa/leaf" = "latest"
+# Leaf's browser. The repository also tags pixel-v* and electron-v* releases,
+# so only plain v* tags count as versions.
+"github:zenbu-labs/terminal-browser" = { version = "latest", version_prefix = "v" }
 
 # Language runtimes, pinned
 node = "26.5.0"
@@ -37,6 +40,7 @@ ruby = "4.0.5"
 [env]
 # Versions are approved through mise.lock; Claude Code must not replace itself.
 DISABLE_AUTOUPDATER = "1"
+TERMINAL_BROWSER_NO_TELEMETRY = "1"
 
 [settings]
 # lockfile stays unset: mise then reads and updates the global mise.lock, which

@@ -212,6 +212,12 @@ fire (see TODO.md); ask Codex to "review the plan in leaf" instead.
 diff --branch`, `leaf pr`. `leaf FILE` reads Markdown, HTML, PDFs and office
 files.
 
+**Browse.** `leaf browser URL` (or Leaf: Open Browser in the palette) opens a
+real browser, terminal-browser, in a Rex pane; `localhost:PORT` reaches a dev
+server in the same machine. Agents drive it through its `terminal-browser`
+skill. In a sandbox it runs headless and only reaches the hosts its network
+policy allows; any other host shows sbx's "Approval required" page.
+
 **Resume.** Agents keep running when the Rex app disconnects. After a
 restart, Claude Code resumes by itself; run `codex resume --last` in the
 worktree for Codex.
@@ -230,8 +236,9 @@ follows the locked versions: `rex skill setup` (Rex's skill and session
 hooks), `leaf agent setup` (plan-review hooks and skills; rerun after a Leaf
 upgrade, and Codex asks once to trust the changed hook with `/hooks`), and
 `leaf rex install` (Leaf's command palette actions, loaded by
-`dotfiles/config/rex/init.lua`). They write machine-local files and change
-only their own entries.
+`dotfiles/config/rex/init.lua`), and terminal-browser's own setup (its
+agent skill, linked at the versioned install path, so it runs again after an
+upgrade). They write machine-local files and change only their own entries.
 
 ## Everyday changes
 
@@ -292,7 +299,7 @@ installed during shell startup.
 
 | Source | Responsible for | Defined in |
 | --- | --- | --- |
-| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, Claude Code, Codex, opencode, Leaf; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
+| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, Claude Code, Codex, opencode, Leaf, terminal-browser; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
 | mise (Mac only) | Global Go | `dotfiles/tag-macos/config/mise/conf.d/runtimes.toml` |
 | Homebrew | macOS applications and utilities, the shell foundation, Docker/sbx/Rex on the host, mise and rcm | `macos/Brewfile` |
 | apt | Linux foundation: Bash, Git, certificates, libraries, build dependencies | `linux/packages.txt` |
@@ -327,8 +334,12 @@ the Rex app, and trust Codex's hooks (`/hooks`).
 
 **Limitations:**
 
-- No browser in sandboxes: terminal-browser (also Leaf's browser) doesn't run
-  there yet (PROJECT.md phase 12). On the Mac it works inside Rex.
+- The browser in sandboxes needs two workarounds: sbx announces a Wayland
+  display that doesn't exist, which keeps terminal-browser from starting
+  headless, so the sandbox's `~/bin/terminal-browser`
+  (`dotfiles/tag-sandbox/bin`) hides it from terminal-browser alone (Neovim
+  needs it to reach the Mac clipboard); and Chromium only trusts the sbx
+  proxy's CA once `sandbox/startup` adds it to `~/.pki/nssdb`.
 - Rex app: Remote Control applies to every host, so it stays off while
   sandboxes are connected; `Cmd-j` can't switch to a sandbox session.
 - Codex doesn't resume after a restart and its plan hook doesn't fire;
