@@ -1,6 +1,13 @@
 # Codex system configuration for sandboxes: /etc/codex/config.toml links here
 # (sandbox/bootstrap). Codex reads it below the user's ~/.codex/config.toml,
 # which Codex and sandbox/startup edit, and never writes it.
+
+# No sandbox of Codex's own: the sbx microVM already isolates the agent, and
+# Codex's workspace-write sandbox makes a Git worktree's repository (the main
+# checkout's .git) read-only, so commits in a `git wt` worktree failed.
+# Codex still asks for approval according to its approval policy.
+sandbox_mode = "danger-full-access"
+
 [features]
 # Run each Codex session in its own terminal instead of handing it to a shared
 # background server. Hooks then run in the agent's Rex pane: Leaf can open a

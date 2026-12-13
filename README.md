@@ -66,7 +66,7 @@ dev-setup/
 │   ├── kit.dockerfile   # Base image (sbx's shell image, unchanged)
 │   ├── bootstrap        # Provisioning inside a new sandbox (install hook)
 │   ├── startup          # Starts the sandbox's Rex server (startup hook, every start)
-│   ├── codex.toml       # /etc/codex/config.toml: no shared Codex server, no self-updates
+│   ├── codex.toml       # /etc/codex/config.toml: no Codex sandbox, shared server or self-updates
 │   └── opencode.json    # opencode override: oMLX through the sbx proxy
 ├── script/              # Shared lifecycle commands (see above)
 │   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh, agents.sh, vendor.sh
@@ -352,9 +352,11 @@ These write machine-local files (`~/.claude/settings.json`,
 `~/.codex/hooks.json`, skills in `~/.claude/skills` and `~/.agents/skills`)
 and change only their own entries. Codex asks to trust a new or changed hook
 once (`/hooks` in Codex). In sandboxes, `/etc/codex/config.toml` links to
-`sandbox/codex.toml`, which keeps Codex from handing sessions to a shared
-background server (whose hooks can't see the agent's pane) and from
-downloading its own updates.
+`sandbox/codex.toml`, which turns off Codex's own sandbox (the sbx VM is
+the boundary; Codex's sandbox kept commits in `git wt` worktrees from
+working), and keeps Codex from handing sessions to a shared background
+server (whose hooks can't see the agent's pane) and from downloading its own
+updates.
 
 ## Migrating from ~/.dotfiles
 
@@ -665,9 +667,8 @@ Open issues and their workarounds are tracked in [TODO.md](TODO.md).
   to every host. Hosts added on the command line don't show in the app.
   `Cmd-j` can't switch to a sandbox session.
 - Codex doesn't resume after a Rex or sandbox restart (`codex resume
-  --last`), its plan hook doesn't fire (use the `leaf-plan` skill), and its
-  own sandbox asks before every `git commit` in a `git wt` worktree. opencode
-  and Neovim don't resume either.
+  --last`) and its plan hook doesn't fire (use the `leaf-plan` skill).
+  opencode and Neovim don't resume either.
 - Sandboxes reach GitHub with the Mac's full `gh` token, injected by the sbx
   proxy; the sandbox never sees it, but it isn't limited to some repositories.
 - The kit is read when a sandbox is created: changes to `sandbox/kit.yaml`

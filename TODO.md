@@ -7,11 +7,6 @@
       token limited to the repositories agents work on.
 - [ ] sandbox: Map oMLX to 127.0.0.1:8000 with host-port@1 once sbx supports
       it, and drop sandbox/opencode.json
-- [ ] codex: its own `workspace-write` sandbox treats a linked worktree's Git
-      directory (in the main checkout's `.git`) as read-only, so `git commit`
-      in a `git wt` worktree needs an approval (and fails in `codex exec`).
-      Options: `sandbox_mode = "danger-full-access"` in sandbox/codex.toml
-      (the sbx VM is the boundary), or `writable_roots` per project.
 - [ ] rex: programs that don't come back after a Rex or sandbox restart
       (Claude Code does). Until fixed, restart them by hand.
   - [ ] Codex: rarely reports how to resume it (OSC 7577); the Mac's one
