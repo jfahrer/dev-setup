@@ -71,6 +71,7 @@ if [[ "$os" == macos ]]; then
   progress "macOS"
   check "default login shell is $login_bash" login_shell_is "$login_bash"
   check "theme-sync agent installed and running" "$DEV_SETUP_ROOT/macos/theme-sync" --check
+  check "sbx settings applied" "$DEV_SETUP_ROOT/macos/sbx-settings" --check
 fi
 
 if ((DEV_SETUP_FAILURES > 0)); then

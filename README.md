@@ -18,7 +18,7 @@ describes what it does.
 | Command | Purpose |
 | --- | --- |
 | `script/bootstrap` | Initial provisioning of a new Mac or Debian/Ubuntu machine, including machine-level settings |
-| `script/reconcile [STEP...]` | Apply this checkout: missing packages, dotfile links, mise tools, agent integrations, theme-sync agent |
+| `script/reconcile [STEP...]` | Apply this checkout: missing packages, dotfile links, mise tools, agent integrations, theme-sync agent, sbx settings |
 | `script/update` | Pull approved changes (fast-forward only), then reconcile. On Linux, also upgrade mise and Rex |
 | `script/upgrade` | Propose newer mise tool versions in `mise.lock` (Mac only; nothing is committed) |
 | `script/verify` | Read-only check of the development environment |
@@ -43,7 +43,7 @@ dev-setup/
 │   ├── bin/             # ~/bin: git wt, ...
 │   ├── tag-macos/       # Linked only on macOS (theme scripts, Ghostty, global Go)
 │   └── tag-sandbox/     # Linked only in Docker sandboxes (mise trust for ~/workspace)
-├── macos/               # Mac provisioning: bootstrap, Brewfile, security, defaults, theme-sync
+├── macos/               # Mac provisioning: bootstrap, Brewfile, security, defaults, theme-sync, sbx-settings
 ├── linux/               # Debian/Ubuntu provisioning: bootstrap, packages.txt
 ├── sandbox/             # Docker sandbox kit (sbx): kit.yaml, bootstrap, startup, codex.toml
 ├── script/              # Shared lifecycle commands (see above)
@@ -176,6 +176,11 @@ Allow more per sandbox with `sbx policy allow network --sandbox NAME
 HOST:PORT`; a service on the Mac's loopback is `localhost:PORT` in a rule and
 `host.docker.internal:PORT` inside the sandbox. opencode reaches oMLX on the
 Mac that way (`sandbox/opencode.json`, through `OPENCODE_CONFIG`).
+
+`macos/sbx-settings` (run by `script/reconcile`) sets sbx's host-wide
+overrides: `clipboard.textCopy` lets sbx's `wl-copy`/`xclip` shims in a
+sandbox write the Mac clipboard, so yanking in Neovim copies there as it does
+on the Mac.
 
 ## Tasks: worktrees, agents and reviews
 

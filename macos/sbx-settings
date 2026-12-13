@@ -1,0 +1,38 @@
+#!/bin/bash
+# Apply the host-wide sbx setting overrides this setup relies on. sbx keeps
+# them in ~/Library/Application Support/com.docker.sandboxes/sandboxes/
+# settings.json, which its daemon rewrites, so they are set with
+# `sbx settings set` rather than linked as a dotfile. Safe to run again: only
+# settings that differ are changed. Other overrides are left alone.
+#
+#   clipboard.textCopy  sbx's wl-copy/xclip/xsel shims in a sandbox write the
+#                       Mac clipboard, so yanks in Neovim (clipboard=unnamedplus)
+#                       reach it
+#
+# Usage: macos/sbx-settings [--check]   (--check: report only, change nothing)
+
+source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+require_os macos
+command -v sbx >/dev/null 2>&1 || die "sbx is not installed (macos/Brewfile: docker/tap/sbx)."
+
+settings=(
+  clipboard.textCopy=true
+)
+
+check_only=0
+[[ "${1:-}" == "--check" ]] && check_only=1
+status=0
+
+for setting in "${settings[@]}"; do
+  key="${setting%%=*}" want="${setting#*=}"
+  have="$(sbx settings get "$key" 2>/dev/null || true)"
+  [[ "$have" == "$want" ]] && continue
+  if ((check_only)); then
+    status=1
+    continue
+  fi
+  sbx settings set "$key" "$want" >/dev/null
+  info "sbx setting $key = $want"
+done
+
+exit "$status"
