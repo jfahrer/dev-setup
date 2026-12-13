@@ -16,11 +16,25 @@
 #       doesn't show hosts added this way: add http://127.0.0.1:PORT there by
 #       hand, once, and keep the app's Remote Control off (README: Docker
 #       sandboxes).
-#   script/sandbox update NAME
-#       Run script/update inside the sandbox: fast-forward its dev-setup
-#       checkout and reconcile. Running Rex sessions and agents keep running.
-#   script/sandbox rm NAME
-#       Remove the sandbox (`sbx rm`, which asks first) and its Rex host.
+#   script/sandbox update [NAME...]
+#       Run script/update inside each sandbox (default: every running one):
+#       fast-forward its dev-setup checkout and reconcile. Running Rex
+#       sessions and agents keep running; it says when a restart is needed.
+#   script/sandbox restart NAME [--yes]
+#       Stop and start the sandbox, which ends every program in it (agents
+#       included); Rex restores its sessions with fresh shells. For updates
+#       that need it, such as a new Rex server.
+#   script/sandbox recreate NAME [--yes] [--ref BRANCH] [--repo URL] [SBX_CREATE_OPTION...]
+#       Remove the sandbox and create it again from the current kit, for
+#       changes to sandbox/kit.yaml or the base image. The kit's volumes
+#       (workspace, agent history, Rex sessions) are attached again, the Rex
+#       port stays, and the dev-setup branch stays unless --ref is given.
+#       Everything else in the sandbox is rebuilt.
+#   script/sandbox rm NAME [--keep-volumes]
+#       Remove the sandbox (`sbx rm`, which asks first), its volumes (sbx asks
+#       again) and its Rex host.
+#
+# --yes skips the confirmation before ending the programs in a sandbox.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 require_os macos
@@ -79,6 +93,40 @@ pin_port() {
   die "no free port in $PIN_FIRST-$PIN_LAST for sandbox $name's Rex server."
 }
 
+# The Mac's port PORT, published for sandbox NAME's Rex server; prints it.
+publish_port() {
+  sbx port publish "$1" "127.0.0.1:$2:$REX_PORT" >/dev/null
+  echo "$2"
+}
+
+# The volumes sbx keeps for sandbox NAME, as "PATH SIZE" lines.
+sandbox_volumes() {
+  sbx volume ls --sandbox "$1" --json | jq -r '.[] | "\(.path) \(.size)"'
+}
+
+# Run COMMAND in sandbox NAME as the agent user, with its login environment.
+in_sandbox() {
+  local name="$1"
+  shift
+  sbx exec "$name" bash -lc "$*"
+}
+
+start_sandbox() {
+  if ! sandbox_running "$1"; then
+    progress "Starting sandbox $1"
+    sbx run --detach --name "$1" >/dev/null
+  fi
+}
+
+# Ask before ending the programs in sandbox NAME, unless --yes was given.
+confirm() {
+  [[ "$yes" == true ]] && return
+  [[ -t 0 ]] || die "$1 (pass --yes to go ahead without asking)"
+  local answer
+  read -r -p "$1 Continue? [y/N] " answer
+  [[ "$answer" == [yY]* ]] || die "cancelled."
+}
+
 cmd_create() {
   local name="${1:-}"
   [[ -n "$name" ]] || usage
@@ -107,19 +155,20 @@ cmd_create() {
   cmd_connect "$name"
 }
 
+# cmd_connect NAME [PORT]: PORT is the Mac port to keep, when it is free.
 cmd_connect() {
   local name="${1:-}" port label endpoint current
   [[ -n "$name" ]] || usage
   sandbox_exists "$name" || die "no sandbox named $name."
 
-  if ! sandbox_running "$name"; then
-    progress "Starting sandbox $name"
-    sbx run --detach --name "$name" >/dev/null
-  fi
+  start_sandbox "$name"
 
   sbx port ls "$name" --json | jq -e --argjson port "$REX_PORT" 'any(.[]; .sandbox_port == $port)' >/dev/null ||
     die "sandbox $name publishes no port for Rex ($REX_PORT); was it created from this kit?"
   port="$(pinned_port "$name")"
+  if [[ -z "$port" && -n "${2:-}" ]] && ! lsof -nP -iTCP:"$2" -sTCP:LISTEN >/dev/null 2>&1; then
+    port="$(publish_port "$name" "$2")"
+  fi
   [[ -n "$port" ]] || port="$(pin_port "$name")"
 
   label="sbx-$name"
@@ -142,24 +191,127 @@ cmd_connect() {
 }
 
 cmd_update() {
-  local name="${1:-}"
+  local names=("$@") name failed=()
+  if ((${#names[@]} == 0)); then
+    mapfile -t names < <(sbx ls --json | jq -r '.[] | select(.status == "running") | .name')
+    while read -r name; do
+      info "Skipping $name, which is stopped; update it with: script/sandbox update $name"
+    done < <(sbx ls --json | jq -r '.[] | select(.status != "running") | .name')
+  fi
+  for name in "${names[@]}"; do
+    sandbox_exists "$name" || die "no sandbox named $name."
+    start_sandbox "$name"
+    if ! sbx exec "$name" test -x /home/agent/.dev-setup/script/update; then
+      info "Skipping $name, which has no dev-setup checkout"
+      continue
+    fi
+    progress "Updating sandbox $name"
+    sbx exec "$name" /home/agent/.dev-setup/script/update || failed+=("$name")
+  done
+  ((${#failed[@]} == 0)) || die "update failed in: ${failed[*]}"
+}
+
+cmd_restart() {
+  local name="" yes=false
+  while (($# > 0)); do
+    case "$1" in
+    -y | --yes) yes=true ;;
+    *) name="$1" ;;
+    esac
+    shift
+  done
   [[ -n "$name" ]] || usage
   sandbox_exists "$name" || die "no sandbox named $name."
-  sbx exec "$name" /home/agent/.dev-setup/script/update
+  if sandbox_running "$name"; then
+    confirm "Restarting $name ends every program in it, agents included; Rex restores the sessions with fresh shells."
+    progress "Stopping sandbox $name"
+    sbx stop "$name" >/dev/null
+  fi
+  cmd_connect "$name"
+}
+
+cmd_recreate() {
+  local name="${1:-}" yes=false ref="" repo="" args=() volumes port
+  [[ -n "$name" ]] || usage
+  shift
+  while (($# > 0)); do
+    case "$1" in
+    -y | --yes)
+      yes=true
+      shift
+      ;;
+    --ref)
+      ref="${2:?--ref needs a branch}"
+      shift 2
+      ;;
+    --repo)
+      repo="${2:?--repo needs a URL}"
+      shift 2
+      ;;
+    *)
+      args+=("$1")
+      shift
+      ;;
+    esac
+  done
+  sandbox_exists "$name" || die "no sandbox named $name."
+  volumes="$(sandbox_volumes "$name")"
+  [[ -n "$volumes" ]] ||
+    die "sandbox $name has no kit volumes (it was created before sandbox/kit.yaml declared them), so recreating it would lose its workspace and agent history. See README: Recreating a sandbox."
+
+  start_sandbox "$name"
+  # The dev-setup checkout is rebuilt from GitHub, so work in it would be lost.
+  in_sandbox "$name" 'cd ~/.dev-setup && test -z "$(git status --porcelain)" && test -z "$(git log --oneline @{upstream}.. 2>/dev/null)"' ||
+    die "The dev-setup checkout in $name has uncommitted or unpushed changes; push or discard them first."
+  [[ -n "$ref" ]] || ref="$(in_sandbox "$name" 'git -C ~/.dev-setup symbolic-ref --short HEAD')"
+  [[ -n "$repo" ]] || repo="$(in_sandbox "$name" 'git -C ~/.dev-setup remote get-url origin')"
+  port="$(pinned_port "$name")"
+
+  info "Recreating $name from $repo ($ref). These volumes are kept:"
+  printf '%s\n' "$volumes" | sed 's/^/  /'
+  info "Everything else in the sandbox is rebuilt; anything outside the volumes is lost."
+  confirm "Every program in $name ends, agents included."
+
+  progress "Removing sandbox $name (its volumes stay)"
+  sbx stop "$name" >/dev/null
+  sbx rm --force "$name" >/dev/null
+  progress "Creating sandbox $name (provisioning takes a few minutes)"
+  sbx create --name "$name" --kit-arg "ref=$ref" --kit-arg "repo=$repo" "${args[@]}" "$DEV_SETUP_ROOT/sandbox"
+  cmd_connect "$name" "$port"
 }
 
 cmd_rm() {
-  local name="${1:-}"
+  local name="" keep=false volumes
+  while (($# > 0)); do
+    case "$1" in
+    --keep-volumes) keep=true ;;
+    *) name="$1" ;;
+    esac
+    shift
+  done
   [[ -n "$name" ]] || usage
   sbx rm "$name"
+  if sandbox_exists "$name"; then
+    exit 1
+  fi
   if rex_host_endpoints "sbx-$name" >/dev/null; then
     rex hosts remove "sbx-$name" >/dev/null
     info "Removed Rex host sbx-$name"
   fi
+  mapfile -t volumes < <(sbx volume ls --sandbox "$name" --json | jq -r '.[].name')
+  ((${#volumes[@]} > 0)) || return 0
+  if [[ "$keep" == true ]]; then
+    info "Kept the volumes of $name; a new sandbox named $name gets them. Remove them with:"
+    info "  sbx volume rm ${volumes[*]}"
+  else
+    info "Removing the volumes of $name (workspace, agent history, Rex sessions):"
+    sbx volume ls --sandbox "$name"
+    sbx volume rm "${volumes[@]}"
+  fi
 }
 
 case "${1:-}" in
-create | connect | update | rm)
+create | connect | update | restart | recreate | rm)
   cmd="$1"
   shift
   "cmd_$cmd" "$@"
