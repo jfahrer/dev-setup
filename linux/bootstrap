@@ -10,10 +10,6 @@ require_os linux
 
 command -v apt-get >/dev/null 2>&1 || die "only Debian and Ubuntu (apt) are supported."
 
-as_root() {
-  if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi
-}
-
 install_file() { # install_file MODE DEST < content
   as_root install -D -m "$1" /dev/stdin "$2"
 }

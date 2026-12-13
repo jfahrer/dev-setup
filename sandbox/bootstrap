@@ -45,10 +45,6 @@ fi
 
 "$DEV_SETUP_ROOT/script/bootstrap"
 
-as_root() {
-  if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi
-}
-
 # Codex's system configuration (sandbox/codex.toml): no shared background
 # server, no self-updates. A link, so script/update carries later changes.
 codex_system_config=/etc/codex/config.toml

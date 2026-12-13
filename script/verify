@@ -12,8 +12,6 @@ source "$DEV_SETUP_ROOT/script/lib/dotfiles.sh"
 source "$DEV_SETUP_ROOT/script/lib/mise.sh"
 # shellcheck source=lib/agents.sh
 source "$DEV_SETUP_ROOT/script/lib/agents.sh"
-# shellcheck source=lib/vendor.sh
-source "$DEV_SETUP_ROOT/script/lib/vendor.sh"
 
 os="$(dev_setup_os)"
 [[ "$os" == macos || "$os" == linux ]] || die "unsupported platform: $(uname -s)"
@@ -84,8 +82,7 @@ progress "Packages"
 check "$os packages ($os/packages --check)" "$DEV_SETUP_ROOT/$os/packages" --check
 if [[ "$os" == linux ]]; then
   check "mise and rex from the vendor repositories" command -v mise rex
-  # Warnings only: the vendors' repositories can't install an exact version.
-  vendor_report
+  warn_stale_rex_server
 fi
 
 progress "Dotfiles"

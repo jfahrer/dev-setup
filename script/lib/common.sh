@@ -57,6 +57,23 @@ require_os() {
   fi
 }
 
+# Run a command as root (Linux provisioning).
+as_root() {
+  if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi
+}
+
+# Linux: warn when the running Rex server is older than the installed rex
+# package. Never starts a server.
+warn_stale_rex_server() {
+  local installed running
+  installed="$(dpkg-query -W -f '${Version}' rex 2>/dev/null)" || return 0
+  running="$( (cd "$HOME" && rex --autostart=false server status --json 2>/dev/null) |
+    sed -n 's/^ *"rex_version": *"\([^"]*\)".*/\1/p')"
+  if [[ -n "$running" && "$running" != "$installed" ]]; then
+    warn "the Rex server runs $running, but $installed is installed. Restart it when no agent is working; for a sandbox, on the Mac: sbx stop NAME && script/sandbox connect NAME."
+  fi
+}
+
 # Run mise from the home directory so that a project's mise.toml in the
 # current directory never influences provisioning.
 run_mise() {

@@ -1,7 +1,0 @@
-# Rex server and CLI on Linux: the rex apt package from Rex's repository
-# (linux/bootstrap). script/reconcile upgrades older installations to this
-# version; script/upgrade vendor sets it to the newest release. The repository
-# serves only its newest release, so a machine provisioned after a release
-# gets that one and script/verify warns until it is approved here. On the Mac,
-# Rex comes from Homebrew.
-1.0.1

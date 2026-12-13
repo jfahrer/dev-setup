@@ -49,7 +49,7 @@
 
 - [ ] Weekly upgrade proposal: a scheduled macOS CI job that runs
       `script/upgrade`, then `test/run`, and opens a pull request with
-      `mise.lock` and `versions/`, so approving an upgrade is a review.
+      `mise.lock`, so approving an upgrade is a review.
 - [ ] Project sandboxes: a kit argument (`project=URL`) that clones the
       repository to ~/workspace and runs `mise install` there on create.
 - [ ] Desktop notifications when an agent in any sandbox waits for input

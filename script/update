@@ -1,5 +1,6 @@
 #!/bin/bash
 # Pull the latest approved configuration and apply it with script/reconcile.
+# On Linux, also upgrade mise and Rex to their newest releases.
 #
 # Only fast-forwards: refuses to run with uncommitted changes to tracked files
 # or when the local branch has diverged from its upstream, so local work is
@@ -31,6 +32,16 @@ else
   printf '%s\n' "$incoming"
   "${repo[@]}" merge --ff-only --quiet '@{upstream}' ||
     die "$branch has diverged from $upstream; rebase or merge it manually."
+fi
+
+# mise and the Rex server on Linux come from their vendors' apt repositories,
+# which serve only their newest release: take it with every update.
+if [[ "$(dev_setup_os)" == linux ]] && command -v mise rex >/dev/null 2>&1; then
+  progress "Upgrading mise and Rex"
+  as_root apt-get update -qq
+  as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --only-upgrade \
+    -o Dpkg::Options::=--force-confold mise rex
+  warn_stale_rex_server
 fi
 
 # Run the reconcile script from the updated checkout.
