@@ -1,16 +1,15 @@
 #!/bin/bash
 # Bash startup in every execution context, in a throwaway home provisioned with
-# script/reconcile (Bash-it, dotfiles and the locked mise toolchain).
+# script/reconcile (dotfiles and the locked mise toolchain).
 
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 home="$(new_home)"
 echo "# provisioning a throwaway home"
-assert_status "reconcile bash-it, dotfiles and mise" 0 reconcile_in "$home" bash-it dotfiles mise
-assert_status "a second reconcile succeeds" 0 reconcile_in "$home" bash-it dotfiles mise
+assert_status "reconcile dotfiles and mise" 0 reconcile_in "$home" dotfiles mise
+assert_status "a second reconcile succeeds" 0 reconcile_in "$home" dotfiles mise
 assert_contains "the second reconcile adds no links" "$(last_output)" "0 added, 0 stale removed"
-assert_contains "the second reconcile enables nothing" "$(last_output)" "0 newly enabled"
 assert_contains "the second reconcile installs no tools" "$(last_output)" "installed 0 tools"
 
 installs="$home/.local/share/mise/installs"
@@ -28,21 +27,21 @@ printf '[env]\nDEV_SETUP_TEST = "project"\n' >"$project/mise.toml"
 in_home "$home" env PATH="$(dirname "$(command -v mise)"):/usr/bin:/bin" mise trust "$project/mise.toml" >/dev/null 2>&1
 
 echo "# interactive login shell"
-out="$(sh_out -lic 'type -P nvim rg fzf claude; printf "BASH_IT=%s\n" "$BASH_IT"; declare -p PROMPT_COMMAND; bind -s | grep -c -e __fzf_cd__ -e __fzf_select__; bind -p | grep -F "\"\\C-t\""; complete -p g; printf "FIRST=%s\n" "${PATH%%:*}"')"
+out="$(sh_out -lic 'type -P nvim rg fzf claude; declare -p PROMPT_COMMAND; shopt -p histappend; bind -s | grep -c -e __fzf_cd__ -e __fzf_select__; bind -p | grep -F "\"\\C-t\""; complete -p g; printf "FIRST=%s\n" "${PATH%%:*}"')"
 assert_eq "starts without errors" "" "$(sh_err)"
 assert_eq "nvim, rg, fzf and claude come from mise" 4 "$(grep -c "^$installs/" <<<"$out")"
-assert_contains "Bash-it is loaded" "$out" "BASH_IT=$home/.bash-it"
-assert_contains "the mise hook survives Bash-it" "$out" "_mise_hook"
+assert_contains "the mise hook runs before the prompt" "$out" "_mise_hook_prompt_command;__prompt_command"
+assert_contains "history is appended, not overwritten" "$out" "shopt -s histappend"
 assert_contains "fzf's cd and file widgets are rebound" "$out" $'\n2\n'
 assert_contains "Ctrl-T transposes characters" "$out" '"\C-t": transpose-chars'
 assert_contains "g completes like git" "$out" "__git_main g"
 assert_contains "./bin comes first" "$out" "FIRST=./bin"
 
 echo "# interactive non-login shell (Linux terminals, Rex panes)"
-out="$(sh_out -ic 'type -P nvim; printf "BASH_IT=%s\n" "$BASH_IT"')"
+out="$(sh_out -ic 'type -P nvim; declare -p PROMPT_COMMAND')"
 assert_eq "starts without errors" "" "$(sh_err)"
 assert_contains "mise tools resolve" "$out" "$installs/"
-assert_contains "Bash-it is loaded" "$out" "BASH_IT=$home/.bash-it"
+assert_contains "the prompt is set up" "$out" "__prompt_command"
 
 echo "# non-interactive login shell"
 out="$(sh_out -lc 'type -P nvim rg claude codex leaf; type -t g || echo no-g')"
@@ -62,6 +61,31 @@ assert_contains "a trusted mise.toml applies on cd" "$out" "ENV=project"
 assert_contains "and unapplies on leaving" "$out" "ENV=unset"
 out="$(sh_out -lc "cd '$project' && rg")"
 assert_eq "binstubs win in non-interactive shells too" "binstub" "$out"
+
+echo "# prompt"
+repo="$TEST_TMP/prompt-repo"
+git init -q -b main "$repo"
+git -C "$repo" -c user.name="Pat Doe" -c user.email=p@example.com commit -q --allow-empty -m one
+git -C "$repo" config user.initials pd
+# Render the prompt the way Bash shows it, without escape sequences.
+prompt_in() { # directory [command]
+  sh_out -ic "cd '$1' && ${2:-true}; __prompt_command; printf '%s' \"\${PS1@P}\"" |
+    sed $'s/\x1b\\[[0-9;]*m//g' | tr -d '\001\002'
+}
+out="$(prompt_in "$repo")"
+assert_contains "it shows the branch, initials and a clean tree" "$out" "|main pd ✓|"
+assert_contains "and a heart after success" "$out" "❤️"
+assert_contains "and the time" "$out" "|$(date +%H:%M)"
+assert_contains "a failed command breaks the heart" "$(prompt_in "$repo" false)" "💔"
+touch "$repo/new-file"
+assert_contains "untracked files mark the tree dirty" "$(prompt_in "$repo")" "|main pd ✗|"
+git -C "$repo" checkout -q -b 'x$(touch${IFS}PWNED)'
+out="$(prompt_in "$repo")"
+assert_contains "branch names are shown as is" "$out" '|x$(touch${IFS}PWNED) pd ✗|'
+assert_eq "and never run" "absent" "$([[ -e "$repo/PWNED" || -e "$home/PWNED" ]] && echo present || echo absent)"
+out="$(prompt_in /)"
+assert_not_contains "no Git part outside a repository" "$out" "✓"
+assert_not_contains "nor a dirty mark" "$out" "✗"
 
 echo "# nested shells"
 out="$(sh_out -lic "$TEST_BASH -lic 'printf \"%s\n\" \"\$PATH\"' 2>/dev/null")"

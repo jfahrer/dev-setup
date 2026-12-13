@@ -8,8 +8,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=lib/dotfiles.sh
 source "$DEV_SETUP_ROOT/script/lib/dotfiles.sh"
-# shellcheck source=lib/bash-it.sh
-source "$DEV_SETUP_ROOT/script/lib/bash-it.sh"
 # shellcheck source=lib/mise.sh
 source "$DEV_SETUP_ROOT/script/lib/mise.sh"
 # shellcheck source=lib/agents.sh
@@ -59,10 +57,6 @@ binstubs_come_first() {
   [[ "$first" == ./bin ]]
 }
 
-bash_it_loads() {
-  [[ "$(fresh_bash_last_line -lic 'printf "\n%s" "${BASH_IT:-}"' </dev/null)" == "$BASH_IT_DIR" ]]
-}
-
 shell_starts_cleanly() {
   local errors
   errors="$(env -i HOME="$HOME" USER="$(id -un)" TERM=xterm-256color PATH=/usr/bin:/bin \
@@ -97,9 +91,6 @@ fi
 progress "Dotfiles"
 check "rcm links in sync with $DEV_SETUP_DOTFILES" dotfiles_in_sync
 
-progress "Bash-it"
-check "Bash-it at the pinned revision with the configured components" bash_it_in_sync
-
 progress "mise"
 check "mise installed" command -v mise
 check "mise.lock linked into the repository" mise_lockfile_linked
@@ -110,7 +101,6 @@ check "Rex and Leaf integrations for Claude Code and Codex" agents_in_sync
 
 progress "Shell"
 check "login shell starts without errors" shell_starts_cleanly
-check "Bash-it loads in interactive shells" bash_it_loads
 check "interactive shells use mise tools" interactive_resolves_mise_tools
 check "non-interactive shells reach mise tools through shims" noninteractive_resolves_mise_tools
 check "./bin comes first in PATH" binstubs_come_first

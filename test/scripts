@@ -39,8 +39,7 @@ printf '[tools]\njq = "0.0.0-does-not-exist"\n' >"$project/mise.toml"
   cd "$project" &&
     env -i HOME="$home" USER="$(id -un)" TERM=xterm \
       PATH="./bin:$home/bin:/usr/bin:/bin" CDPATH="$TEST_TMP" \
-      ${BASH_IT_REPO_URL:+BASH_IT_REPO_URL="$BASH_IT_REPO_URL"} \
-      "$ROOT/script/reconcile" bash-it dotfiles mise
+      "$ROOT/script/reconcile" dotfiles mise
 ) >"$TEST_TMP/last.out" 2>&1
 status=$?
 assert_eq "reconcile succeeds from a project with binstubs and its own mise.toml" 0 "$status"

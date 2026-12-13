@@ -54,7 +54,7 @@ else
   fail "a second reconcile succeeds"
   tail -n 30 /tmp/reconcile.log
 fi
-for expected in "Every package in linux/packages.txt is installed" "0 newly enabled" \
+for expected in "Every package in linux/packages.txt is installed" \
   "0 added, 0 stale removed" "installed 0 tools"; do
   if grep -qF "$expected" /tmp/reconcile.log; then pass "second run: $expected"; else fail "second run: $expected"; fi
 done

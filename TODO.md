@@ -43,7 +43,6 @@
       links (versioned paths) handled in the agents step. Leaf's browser
       uses it automatically.
 - [ ] bash: Bash delete end of line not working (stty -a)
-- [ ] bash: Update bash_it_profile to something non wanelo
 - [ ] nvim: review flow
 
 ## Automation worth adding later

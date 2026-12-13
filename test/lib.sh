@@ -14,10 +14,6 @@ trap 'rm -rf "$TEST_TMP"' EXIT
 # mise installs are shared with the invoking user, so tests reuse tools that
 # are already installed instead of downloading them into every throwaway home.
 TEST_MISE_DATA_DIR="${DEV_SETUP_TEST_MISE_DATA_DIR:-$REAL_HOME/.local/share/mise}"
-# A local Bash-it checkout makes cloning fast and offline when it exists.
-if git -C "$REAL_HOME/.bash-it" rev-parse --git-dir >/dev/null 2>&1; then
-  export BASH_IT_REPO_URL="${BASH_IT_REPO_URL:-$REAL_HOME/.bash-it}"
-fi
 
 # The Bash that login shells use on this platform.
 # shellcheck disable=SC2034 # used by the test scripts
@@ -84,7 +80,6 @@ in_home() { # home command...
   shift
   env -i HOME="$home" USER="$(id -un)" TERM=xterm-256color \
     PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-    ${BASH_IT_REPO_URL:+BASH_IT_REPO_URL="$BASH_IT_REPO_URL"} \
     ${GITHUB_TOKEN:+GITHUB_TOKEN="$GITHUB_TOKEN"} \
     "$@"
 }

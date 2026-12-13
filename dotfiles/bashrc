@@ -34,16 +34,16 @@ if [ -z "${BASH_COMPLETION_VERSINFO:-}" ]; then
   fi
 fi
 
-_source_if_exists ~/.bash_it_profile
 _source_if_exists ~/.custom_functions
 _source_if_exists ~/.docker_helpers
-_source_if_exists ~/.config/op/plugins.sh
-_source_if_exists ~/.iterm2_shell_integration.bash
-_source_if_exists ~/.coursier.bash
+_source_if_exists ~/.prompt.bash
 
-# Activate mise after Bash-it: Bash-it's preexec support rewrites
-# PROMPT_COMMAND and would drop mise's hook. Until this point, mise tools
-# (fzf, for example) resolve through the shims.
+# Append to the history file instead of overwriting it, so shells in other
+# panes don't lose each other's commands when they exit.
+shopt -s histappend
+
+# Activate mise last, so its hook runs before the prompt's. Until this point,
+# mise tools (fzf, for example) resolve through the shims.
 #
 # mise keeps the PATH it sees at activation behind its tool directories, and
 # entries added afterwards in front of them. Take ./bin and ~/bin out while it

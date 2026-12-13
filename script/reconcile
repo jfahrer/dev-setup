@@ -9,7 +9,6 @@
 #
 # Steps, in order (default: all):
 #   packages  missing Homebrew (macOS) or apt (Linux) packages
-#   bash-it   pinned Bash-it revision and enabled components
 #   dotfiles  rcm links; reports conflicts and removes stale links
 #   mise      the locked mise toolchain
 #   agents    Rex's and Leaf's own integrations for Claude Code and Codex
@@ -18,14 +17,12 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=lib/dotfiles.sh
 source "$DEV_SETUP_ROOT/script/lib/dotfiles.sh"
-# shellcheck source=lib/bash-it.sh
-source "$DEV_SETUP_ROOT/script/lib/bash-it.sh"
 # shellcheck source=lib/mise.sh
 source "$DEV_SETUP_ROOT/script/lib/mise.sh"
 # shellcheck source=lib/agents.sh
 source "$DEV_SETUP_ROOT/script/lib/agents.sh"
 
-all_steps=(packages bash-it dotfiles mise agents services)
+all_steps=(packages dotfiles mise agents services)
 steps=("$@")
 ((${#steps[@]} > 0)) || steps=("${all_steps[@]}")
 
@@ -37,10 +34,6 @@ for step in "${steps[@]}"; do
   packages)
     progress "Packages"
     "$DEV_SETUP_ROOT/$os/packages"
-    ;;
-  bash-it)
-    progress "Bash-it"
-    bash_it_apply
     ;;
   dotfiles)
     progress "Dotfiles"

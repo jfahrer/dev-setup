@@ -28,9 +28,9 @@ while IFS= read -r -d '' file; do
   is_shell_script "$file" && dotfiles+=("$file")
 done < <(find dotfiles/bin dotfiles/tag-*/bin -type f -print0 2>/dev/null | sort -z)
 # Shell configuration without a shebang.
-dotfiles+=(dotfiles/bash_env dotfiles/bashrc dotfiles/bash_profile dotfiles/bash_it_profile
+dotfiles+=(dotfiles/bash_env dotfiles/bashrc dotfiles/bash_profile dotfiles/prompt.bash
   dotfiles/aliases dotfiles/custom_functions dotfiles/docker_helpers dotfiles/fzf.bash
-  dotfiles/mise.bash dotfiles/coursier.bash)
+  dotfiles/mise.bash)
 
 if out="$("$shellcheck_bin" "${provisioning[@]}" 2>&1)"; then
   pass "shellcheck: ${#provisioning[@]} provisioning scripts"

@@ -6,9 +6,8 @@
 # Runs on the Mac, the only machine that loads every mise configuration file;
 # a lockfile updated elsewhere would drop the macOS-only runtimes.
 #
-# Usage: script/upgrade [tools] [bash-it] [vendor]   (default: all)
+# Usage: script/upgrade [tools] [vendor]   (default: all)
 #   tools    newer versions within mise's specifiers, written to mise.lock
-#   bash-it  pin Bash-it's upstream HEAD in versions/bash-it
 #   vendor   approve the newest mise and Rex releases for Linux in
 #            versions/mise and versions/rex (not installed on the Mac, whose
 #            mise and Rex come from Homebrew)
@@ -16,8 +15,6 @@
 # Homebrew packages are not version-locked; upgrade them with `brew upgrade`.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
-# shellcheck source=lib/bash-it.sh
-source "$DEV_SETUP_ROOT/script/lib/bash-it.sh"
 # shellcheck source=lib/mise.sh
 source "$DEV_SETUP_ROOT/script/lib/mise.sh"
 # shellcheck source=lib/vendor.sh
@@ -25,17 +22,13 @@ source "$DEV_SETUP_ROOT/script/lib/vendor.sh"
 require_os macos
 
 targets=("$@")
-((${#targets[@]} > 0)) || targets=(tools bash-it vendor)
+((${#targets[@]} > 0)) || targets=(tools vendor)
 
 for target in "${targets[@]}"; do
   case "$target" in
   tools)
     progress "Upgrading the mise toolchain"
     mise_upgrade
-    ;;
-  bash-it)
-    progress "Upgrading Bash-it"
-    bash_it_upgrade
     ;;
   vendor)
     progress "Checking the mise and Rex releases for Linux"
@@ -45,7 +38,7 @@ for target in "${targets[@]}"; do
     sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
-  *) die "unknown target '$target' (expected: tools, bash-it, vendor)" ;;
+  *) die "unknown target '$target' (expected: tools, vendor)" ;;
   esac
 done
 
