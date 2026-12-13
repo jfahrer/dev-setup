@@ -1,6 +1,7 @@
 #!/bin/bash
-# Install the apt packages from linux/packages.txt that are missing, and make
-# sure the en_US.UTF-8 locale used by the shell exists. Installed packages are
+# Install the apt packages from linux/packages.txt that are missing, make
+# sure the en_US.UTF-8 locale used by the shell exists, and upgrade mise and
+# Rex when they are older than versions/mise and versions/rex. Installed packages are
 # not upgraded and nothing is removed. Configuration files changed on this
 # machine are kept (Docker sandboxes, for example, add their proxy's CA to
 # the certificate bundle).
@@ -8,6 +9,8 @@
 # Usage: linux/packages [--check]   (--check: report only, change nothing)
 
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+# shellcheck source=../script/lib/vendor.sh
+source "$DEV_SETUP_ROOT/script/lib/vendor.sh"
 require_os linux
 
 command -v apt-get >/dev/null 2>&1 || die "only Debian and Ubuntu (apt) are supported."
@@ -93,3 +96,5 @@ if ! locale_present; then
   grep -qs '^en_US.UTF-8 UTF-8' /etc/locale.gen || printf 'en_US.UTF-8 UTF-8\n' | as_root tee -a /etc/locale.gen >/dev/null
   as_root locale-gen >/dev/null
 fi
+
+vendor_apply
