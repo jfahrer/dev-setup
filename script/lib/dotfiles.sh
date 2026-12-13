@@ -67,31 +67,9 @@ dotfiles_report_conflicts() {
   printf 'path, and run script/reconcile again.\n' >&2
 }
 
-# Fresh Linux accounts start with copies of /etc/skel (such as ~/.bashrc).
-# A file identical to its skeleton holds nothing of the user's and can be
-# restored from /etc/skel, so it is replaced; anything else stays a conflict.
-dotfiles_replace_skeleton_defaults() {
-  local entry dest skeleton
-  local -a remaining=()
-  for entry in ${DOTFILES_CONFLICTS[@]+"${DOTFILES_CONFLICTS[@]}"}; do
-    dest="${entry% -> not a symlink}"
-    skeleton="/etc/skel/${dest#"$HOME"/}"
-    if [[ "$entry" == *" -> not a symlink" && -f "$dest" && ! -L "$dest" && -f "$skeleton" ]] &&
-      cmp -s "$dest" "$skeleton"; then
-      info "replace distribution default: $dest (identical to $skeleton)"
-      rm "$dest"
-      DOTFILES_MISSING+=("$dest")
-    else
-      remaining+=("$entry")
-    fi
-  done
-  DOTFILES_CONFLICTS=(${remaining[@]+"${remaining[@]}"})
-}
-
 dotfiles_apply() {
   local link
   dotfiles_plan
-  dotfiles_replace_skeleton_defaults
 
   if ((${#DOTFILES_CONFLICTS[@]} > 0)); then
     dotfiles_report_conflicts

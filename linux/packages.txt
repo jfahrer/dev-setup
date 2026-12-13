@@ -6,8 +6,7 @@
 # distribution. mise and Rex come from their vendors' apt repositories, which
 # linux/bootstrap adds.
 #
-# One package per line. "a|b" installs the first name the distribution knows,
-# for packages renamed between releases.
+# One package per line.
 
 # Shell and core utilities
 bash
@@ -41,7 +40,7 @@ zlib1g-dev
 
 # Shared libraries required by mise-managed tools
 # leaf: audio playback
-libasound2t64|libasound2
+libasound2t64
 
 # Clients
 postgresql-client

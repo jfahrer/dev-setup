@@ -41,10 +41,10 @@ else
 fi
 grep -E '^(ok|missing):' /tmp/bootstrap.log
 
-if grep -q 'replace distribution default: /home/dev/.bashrc' /tmp/bootstrap.log; then
-  pass "the unmodified /etc/skel ~/.bashrc is replaced by the managed one"
+if [[ -f $home/.dev-setup-backup/.bashrc && "$(readlink $home/.bashrc)" == "$repo/dotfiles/bashrc" ]]; then
+  pass "the distribution's ~/.bashrc is moved aside and replaced by the managed one"
 else
-  fail "the unmodified /etc/skel ~/.bashrc is replaced by the managed one"
+  fail "the distribution's ~/.bashrc is moved aside and replaced by the managed one"
 fi
 
 step "repeated reconciliation"

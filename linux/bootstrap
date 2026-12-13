@@ -73,6 +73,20 @@ if ((${#vendor_packages[@]} > 0)) || [[ -n "${mise_repo_added:-}${rex_repo_added
   fi
 fi
 
+# A new account starts with the distribution's or the image's ~/.bashrc and
+# ~/.bash_profile, which the managed dotfiles replace. The first run moves them
+# out of the way; later, a file there is a conflict that reconcile reports.
+backup="$HOME/.dev-setup-backup"
+if [[ ! -d "$backup" ]]; then
+  mkdir -p "$backup"
+  for name in .bashrc .bash_profile; do
+    if [[ -f "$HOME/$name" && ! -L "$HOME/$name" ]]; then
+      info "Moving ~/$name to $backup/"
+      mv "$HOME/$name" "$backup/"
+    fi
+  done
+fi
+
 progress "Applying the shared environment"
 "$DEV_SETUP_ROOT/script/reconcile"
 

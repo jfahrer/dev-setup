@@ -28,21 +28,6 @@ for line in 'TAGS="$TAGS sandbox"' 'EXCLUDES="$EXCLUDES gitconfig"'; do
   fi
 done
 
-# The sandbox image ships its own ~/.bashrc and ~/.bash_profile (a prompt).
-# Keep them, but out of the way of the managed dotfiles. Only the first run
-# moves anything: a file that appears later is reported as a conflict by
-# script/reconcile.
-image_defaults="$HOME/.dev-setup-image-defaults"
-if [[ ! -d "$image_defaults" ]]; then
-  mkdir -p "$image_defaults"
-  for name in .bashrc .bash_profile; do
-    if [[ -f "$HOME/$name" && ! -L "$HOME/$name" ]]; then
-      info "Moving the image's ~/$name to $image_defaults/"
-      mv "$HOME/$name" "$image_defaults/$name"
-    fi
-  done
-fi
-
 "$DEV_SETUP_ROOT/script/bootstrap"
 
 # Codex's system configuration (sandbox/codex.toml): no shared background

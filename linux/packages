@@ -16,44 +16,20 @@ installed() {
   [[ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" == installed ]]
 }
 
-has_candidate() {
-  grep -Eq 'Candidate: [^(]' <<<"$(apt-cache policy "$1" 2>/dev/null)"
-}
-
-# Pick the first alternative of "a|b" that is installed or installable.
-resolve() {
-  local name
-  local -a names
-  IFS='|' read -r -a names <<<"$1"
-  for name in "${names[@]}"; do
-    if installed "$name" || has_candidate "$name"; then
-      printf '%s\n' "$name"
-      return
-    fi
-  done
-  printf '%s\n' "${names[0]}"
-}
-
 locale_present() {
   grep -qix 'en_US.utf8' <<<"$(locale -a 2>/dev/null)"
 }
 
 wanted=()
-while read -r entry; do
-  wanted+=("$entry")
+while read -r name; do
+  wanted+=("$name")
 done < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$DEV_SETUP_ROOT/linux/packages.txt" | grep -v '^$')
 
 check_only=false
 [[ "${1:-}" == "--check" ]] && check_only=true
 
-# Alternatives need package lists to resolve; a fresh image may have none.
-if [[ "$check_only" == false ]] && ! compgen -G '/var/lib/apt/lists/*_Packages' >/dev/null; then
-  as_root apt-get update -qq
-fi
-
 missing=()
-for entry in "${wanted[@]}"; do
-  name="$(resolve "$entry")"
+for name in "${wanted[@]}"; do
   installed "$name" || missing+=("$name")
 done
 

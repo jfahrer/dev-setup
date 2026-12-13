@@ -52,17 +52,6 @@ assert_eq "the foreign symlink is untouched" "/etc/hosts" "$(readlink "$home/.in
 assert_eq "nothing else is linked while conflicts exist" "absent" \
   "$([[ -L "$home/.bashrc" ]] && echo present || echo absent)"
 
-if [[ -f /etc/skel/.bashrc ]]; then
-  echo "# distribution defaults"
-  home="$(new_home)"
-  cp /etc/skel/.bashrc "$home/.bashrc"
-  printf 'my own\n' >"$home/.inputrc"
-  assert_status "reconcile still refuses a modified file" 1 reconcile_in "$home" dotfiles
-  rm "$home/.inputrc"
-  assert_status "an unmodified /etc/skel copy is replaced" 0 reconcile_in "$home" dotfiles
-  assert_eq "the bashrc link is now managed" "$ROOT/dotfiles/bashrc" "$(readlink "$home/.bashrc")"
-fi
-
 echo "# stale links"
 home="$(new_home)"
 reconcile_in "$home" dotfiles >/dev/null 2>&1
