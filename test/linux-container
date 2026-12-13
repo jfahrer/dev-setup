@@ -74,11 +74,12 @@ step "versions match the lockfile"
 locked_nvim="$(grep -A1 '^\[\[tools."aqua:neovim/neovim"\]\]' "$repo/dotfiles/config/mise/mise.lock" | sed -n 's/^version = "\(.*\)"/\1/p')"
 actual_nvim="$(as_user bash -lc 'nvim --version' | head -n 1)"
 if [[ "$actual_nvim" == "NVIM v$locked_nvim" ]]; then pass "nvim is the locked $locked_nvim"; else fail "nvim $actual_nvim, locked $locked_nvim"; fi
-if as_user bash -lc 'command -v node ruby go' >/dev/null 2>&1; then
-  fail "no global language runtimes on Linux"
-else
-  pass "no global language runtimes on Linux"
-fi
+for runtime in node ruby; do
+  locked="$(grep -A1 "^\[\[tools.$runtime\]\]" "$repo/dotfiles/config/mise/mise.lock" | sed -n 's/^version = "\(.*\)"/\1/p')"
+  actual="$(as_user bash -lc "$runtime --version" 2>/dev/null)"
+  if [[ "$actual" == *"$locked"* ]]; then pass "$runtime is the locked $locked"; else fail "$runtime '$actual', locked $locked"; fi
+done
+if as_user bash -lc 'command -v go' >/dev/null 2>&1; then fail "no global Go on Linux"; else pass "no global Go on Linux"; fi
 for tool in rex leaf claude codex; do
   if as_user bash -lc "$tool --version || $tool version" >/dev/null 2>&1; then pass "$tool runs"; else fail "$tool runs"; fi
 done

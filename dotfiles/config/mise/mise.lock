@@ -252,7 +252,7 @@ url_api = "https://api.github.com/repos/jesseduffield/lazygit/releases/assets/82
 [[tools.node]]
 version = "26.5.0"
 backend = "core:node"
-specifiers = ["latest"]
+specifiers = ["26.5.0"]
 
 [tools.node."platforms.linux-arm64"]
 checksum = "sha256:308e5fe89a82461ba5a6cf15ff5221b2cdbd7ae87600aa72bb3c3fbdc66412d1"
@@ -318,7 +318,7 @@ provenance = "github-attestations"
 [[tools.ruby]]
 version = "4.0.5"
 backend = "core:ruby"
-specifiers = ["latest"]
+specifiers = ["4.0.5"]
 
 [tools.ruby.options]
 compile = "false"

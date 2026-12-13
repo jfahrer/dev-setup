@@ -4,7 +4,11 @@
 # to distribute them (see README: Upgrading tools).
 #
 # Runs on the Mac, the only machine that loads every mise configuration file;
-# a lockfile updated elsewhere would drop the macOS-only runtimes.
+# a lockfile updated elsewhere would drop the macOS-only Go runtime.
+#
+# Node and Ruby are pinned to exact versions in dotfiles/config/mise/config.toml
+# and only move when the pin is edited; this script then installs and records
+# the new version.
 #
 # Homebrew packages are not version-locked; upgrade them with `brew upgrade`.
 # mise and Rex on Linux follow their apt repositories (script/update).

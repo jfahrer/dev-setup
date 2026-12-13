@@ -41,7 +41,7 @@ dev-setup/
 ├── install              # Public entry point: clone to ~/.dev-setup, run script/bootstrap
 ├── dotfiles/            # rcm-managed dotfiles, linked into the home directory
 │   ├── bin/             # ~/bin: git wt, ...
-│   ├── tag-macos/       # Linked only on macOS (theme scripts, Ghostty, global runtimes)
+│   ├── tag-macos/       # Linked only on macOS (theme scripts, Ghostty, global Go)
 │   └── tag-sandbox/     # Linked only in Docker sandboxes (mise trust for ~/workspace)
 ├── macos/               # Mac provisioning: bootstrap, Brewfile, security, defaults, theme-sync
 ├── linux/               # Debian/Ubuntu provisioning: bootstrap, packages.txt
@@ -75,8 +75,8 @@ git clone https://github.com/jfahrer/dev-setup.git ~/.dev-setup
 `linux/bootstrap` needs root or sudo. It installs `linux/packages.txt`, adds
 the mise and Rex apt repositories and installs both, moves the account's
 default `~/.bashrc` and `~/.bash_profile` to `~/.dev-setup-backup`, then runs
-`script/reconcile` and `script/verify`. Language runtimes are not installed
-globally on Linux; projects bring their own through mise.
+`script/reconcile` and `script/verify`. Node and Ruby are installed globally
+at the pinned versions; projects bring any other runtime through mise.
 
 ## Docker sandboxes
 
@@ -240,7 +240,9 @@ file:
 
 1. `script/upgrade` resolves newer versions within the specifiers in the mise
    configuration, installs them, and records them in `mise.lock` with
-   checksums for macOS arm64 and Linux x64/arm64.
+   checksums for macOS arm64 and Linux x64/arm64. Node and Ruby are pinned
+   to exact versions: change the pin in `dotfiles/config/mise/config.toml`
+   first, and `script/upgrade` installs and records the new one.
 2. Test: open a new shell, run `script/verify` and `test/run`.
 3. Approve: commit `mise.lock` and push.
 4. Distribute: `script/update` on other machines, `script/sandbox update` for
@@ -284,8 +286,8 @@ installed during shell startup.
 
 | Source | Responsible for | Defined in |
 | --- | --- | --- |
-| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, Claude Code, Codex, opencode, Leaf | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
-| mise (Mac only) | Global language runtimes: Go, Node, Ruby | `dotfiles/tag-macos/config/mise/conf.d/runtimes.toml` |
+| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, Claude Code, Codex, opencode, Leaf; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
+| mise (Mac only) | Global Go | `dotfiles/tag-macos/config/mise/conf.d/runtimes.toml` |
 | Homebrew | macOS applications and utilities, the shell foundation, Docker/sbx/Rex on the host, mise and rcm | `macos/Brewfile` |
 | apt | Linux foundation: Bash, Git, certificates, libraries, build dependencies | `linux/packages.txt` |
 | Vendor apt repositories | mise and the Rex server on Linux | `linux/bootstrap` |
@@ -294,7 +296,7 @@ Shared tools must run without a mise runtime, so binary backends are used
 (`aqua:openai/codex` rather than npm). Claude Code's and opencode's
 self-updaters are off; their versions change only through the lockfile.
 Projects declare their own runtimes in `mise.toml`, `.ruby-version` or
-`.node-version`, which take precedence over the Mac's global ones.
+`.node-version`, which take precedence over the global ones.
 
 ## Tests
 
