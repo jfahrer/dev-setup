@@ -3,7 +3,6 @@
 # shellcheck shell=bash
 
 DOTFILES_RCRC="$DEV_SETUP_DOTFILES/rcrc"
-LEGACY_DOTFILES_DIR="${LEGACY_DOTFILES_DIR:-$HOME/.dotfiles}"
 
 # Results of dotfiles_plan, as "destination" or "destination -> detail".
 DOTFILES_OK=0
@@ -61,15 +60,6 @@ dotfiles_plan() {
   } | sort -u)
 }
 
-# A ~/.rcrc that links to another checkout means the installation still uses
-# the legacy ~/.dotfiles repository; script/migrate-dotfiles moves it safely.
-dotfiles_check_legacy() {
-  if [[ -L "$HOME/.rcrc" ]] && [[ "$(readlink "$HOME/.rcrc")" != "$DOTFILES_RCRC" ]]; then
-    die "$HOME/.rcrc links to $(readlink "$HOME/.rcrc"), not $DOTFILES_RCRC.
-Run script/migrate-dotfiles first (see README: Migrating from ~/.dotfiles)."
-  fi
-}
-
 dotfiles_report_conflicts() {
   printf 'These paths are not managed by this repository and were left untouched:\n' >&2
   printf '  %s\n' "${DOTFILES_CONFLICTS[@]}" >&2
@@ -100,7 +90,6 @@ dotfiles_replace_skeleton_defaults() {
 
 dotfiles_apply() {
   local link
-  dotfiles_check_legacy
   dotfiles_plan
   dotfiles_replace_skeleton_defaults
 

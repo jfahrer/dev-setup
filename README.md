@@ -69,8 +69,7 @@ dev-setup/
 │   ├── codex.toml       # /etc/codex/config.toml: no Codex sandbox, shared server or self-updates
 │   └── opencode.json    # opencode override: oMLX through the sbx proxy
 ├── script/              # Shared lifecycle commands (see above)
-│   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh, agents.sh, vendor.sh
-│   └── migrate-dotfiles # One-time move of symlinks from ~/.dotfiles
+│   └── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh, agents.sh, vendor.sh
 ├── test/                # Automated checks
 └── .github/workflows/   # CI
 ```
@@ -358,33 +357,6 @@ working), and keeps Codex from handing sessions to a shared background
 server (whose hooks can't see the agent's pane) and from downloading its own
 updates.
 
-## Migrating from ~/.dotfiles
-
-Machines set up before the consolidation have their dotfiles linked to the
-separate `~/.dotfiles` checkout. Move those links to this repository with:
-
-```sh
-git clone https://github.com/jfahrer/dev-setup.git ~/.dev-setup
-~/.dev-setup/script/migrate-dotfiles --dry-run   # review first
-~/.dev-setup/script/migrate-dotfiles
-```
-
-The migration:
-
-- refuses to run while `~/.dotfiles` has modified or untracked files that are
-  not in this repository; commit or copy them over first;
-- replaces only symlinks that point into `~/.dotfiles`, including the
-  `~/.config/nvim` and `~/.config/rex` directory links and `~/.rcrc`;
-- leaves regular files, symlinks pointing elsewhere, missing links, and stale
-  links untouched and lists them;
-- never modifies or deletes `~/.dotfiles`.
-
-Open a new shell afterwards and run `script/verify`. To undo the migration,
-run `~/.dev-setup/script/migrate-dotfiles --rollback`. Once you are satisfied,
-remove the stale links it reports and archive `~/.dotfiles`.
-
-`script/reconcile` refuses to link dotfiles until the migration is done.
-
 ## Automated changes
 
 The public `install` entry point clones this repository to `~/.dev-setup` and
@@ -484,8 +456,6 @@ contain a checkout, or restart the Mac.
 - `BASH_IT_DIR` changes the Bash-it checkout location.
 - `RECOVERY_CONTACT` supplies the email address or phone shown at login. If it
   is omitted, the security script prompts for it. Never commit the value here.
-- `LEGACY_DOTFILES_DIR` changes the checkout `script/migrate-dotfiles` migrates
-  from (default `~/.dotfiles`).
 
 ## Everyday changes
 
@@ -628,7 +598,7 @@ test/run linux        # full bootstrap in a clean ubuntu:24.04 container (needs 
 | Suite | Covers |
 | --- | --- |
 | `lint` | shellcheck on all provisioning code; errors only for existing shell dotfiles |
-| `dotfiles` | Linking into an empty home, platform and local tags, conflict reporting without overwriting, stale-link cleanup, refusal of legacy links, `migrate-dotfiles` migration, dry run and rollback |
+| `dotfiles` | Linking into an empty home, platform and local tags, conflict reporting without overwriting, stale-link cleanup |
 | `shell` | Interactive login and non-login shells, non-interactive shells and inheriting processes: tool resolution, Bash-it, mise hook, key bindings, `./bin` precedence, project `mise.toml`, nested shells, startup time |
 | `scripts` | Scripts refusing to run on the wrong platform, binstubs and project `mise.toml` ignored by provisioning, `script/update` fast-forward and refusals |
 | `linux` | `script/bootstrap` on a clean machine, a second reconcile that changes nothing, `script/verify`, locked versions, and the suites above inside the container |

@@ -1,5 +1,5 @@
 #!/bin/bash
-# rcm linking through script/reconcile, and script/migrate-dotfiles.
+# rcm linking through script/reconcile.
 
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -77,31 +77,5 @@ assert_eq "a dangling link into dotfiles/ is removed" "absent" \
 assert_eq "a dangling link left by a removed directory is removed" "absent" \
   "$([[ -L "$home/.removed-tool/config.json" ]] && echo present || echo absent)"
 assert_eq "a dangling link elsewhere is kept" "/nonexistent/elsewhere" "$(readlink "$home/bin/foreign-dangling")"
-
-echo "# legacy installations"
-legacy="$TEST_TMP/legacy-dotfiles"
-cp -R "$ROOT/dotfiles" "$legacy"
-git -C "$legacy" init -q && git -C "$legacy" add -A && git -C "$legacy" -c user.name=t -c user.email=t@example.com commit -qm legacy
-home="$(new_home)"
-# Link the home to the legacy copy the way the old repository did.
-rcm_bin="$(dirname "$(command -v rcup)")"
-in_home "$home" env PATH="$rcm_bin:/usr/bin:/bin" RCRC="$legacy/rcrc" rcup -d "$legacy" >/dev/null 2>&1
-assert_eq "the legacy fixture links ~/.rcrc to the legacy checkout" "$legacy/rcrc" "$(readlink "$home/.rcrc")"
-assert_status "reconcile refuses a home linked to another checkout" 1 reconcile_in "$home" dotfiles
-assert_contains "it points to script/migrate-dotfiles" "$(last_output)" "migrate-dotfiles"
-
-printf 'machine-local\n' >"$home/.gitconfig.local"
-assert_status "migrate-dotfiles --dry-run succeeds" 0 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles" --dry-run
-assert_eq "a dry run changes nothing" "$legacy/bashrc" "$(readlink "$home/.bashrc")"
-assert_status "migrate-dotfiles succeeds" 0 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles"
-assert_eq "links now point into the checkout" "$ROOT/dotfiles/bashrc" "$(readlink "$home/.bashrc")"
-assert_eq "directory links move too" "$ROOT/dotfiles/config/nvim" "$(readlink "$home/.config/nvim")"
-assert_eq "local overrides are preserved" "machine-local" "$(cat "$home/.gitconfig.local")"
-assert_status "reconcile accepts the migrated home" 0 reconcile_in "$home" dotfiles
-assert_status "migrate-dotfiles --rollback succeeds" 0 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles" --rollback
-assert_eq "rollback restores the legacy links" "$legacy/bashrc" "$(readlink "$home/.bashrc")"
-
-printf 'uncommitted\n' >>"$legacy/aliases"
-assert_status "migrate-dotfiles refuses uncommitted legacy changes" 1 in_home "$home" env LEGACY_DOTFILES_DIR="$legacy" "$ROOT/script/migrate-dotfiles"
 
 finish

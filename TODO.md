@@ -42,8 +42,6 @@
       linux/packages.txt, TERMINAL_BROWSER_NO_TELEMETRY=1, and its skill
       links (versioned paths) handled in the agents step. Leaf's browser
       uses it automatically.
-- [ ] repo: remove script/migrate-dotfiles and reconcile's refusal of
-      ~/.dotfiles links once no machine is left on ~/.dotfiles
 - [ ] bash: Bash delete end of line not working (stty -a)
 - [ ] bash: Update bash_it_profile to something non wanelo
 - [ ] nvim: review flow
