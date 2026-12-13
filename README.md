@@ -186,8 +186,8 @@ on the Mac.
 ## Tasks: worktrees, agents and reviews
 
 One persistent sandbox per project (or the Mac), one Git worktree per task,
-one Rex session per worktree. Everything is plain Git, Rex, Leaf and the
-agents' own commands; the only helper is `git wt`.
+one Rex session per worktree. Use `workspace` to set up a session or
+`git wt` to create just the worktree.
 
 ```
 ~/workspace/app                  # main checkout
@@ -195,12 +195,43 @@ agents' own commands; the only helper is `git wt`.
 ~/workspace/app.worktrees/feat-y # branch feat/y (a / becomes -)
 ```
 
-**Start.** In the main checkout, `git wt fix-x` creates the worktree (new
-branch from HEAD, or checks out `fix-x` / `origin/fix-x`) and copies an
-untracked `mise.local.toml`. `Cmd-j` then opens its session, `app/fix-x`.
-Start agents there as usual (`claude`, `codex`), in as many tabs or panes as
-needed. Each worktree uses its own `mise.toml` versions and `./bin`
-binstubs; in sandboxes, mise trusts everything under `~/workspace`.
+**Start.** Open a fresh Rex session on the desired host and run one of
+these commands in its initial Bash shell.
+
+```sh
+workspace                          # current checkout
+workspace feat/y                   # create or reuse a worktree
+workspace --project app feat/y     # select ~/workspace/app explicitly
+```
+
+Outside a checkout, `workspace` uses the only project under `~/workspace`.
+If there are several, use `--project`. For a new worktree, `git wt` checks
+out an existing branch or creates it from the current HEAD and copies an
+untracked `mise.local.toml`. The project setup runs in the new worktree.
+If setup fails, fix the problem and repeat the command to retry there.
+
+The launcher renames the current session (e.g. `app/feat-y`), opens its
+tabs and focuses the target tab's primary pane. The original shell becomes
+the Shell tab and changes to the worktree. Repeating the command leaves an
+open workspace alone. Use `Cmd-K` to return to one in another session.
+
+Each tab and split starts an interactive shell in the worktree. When a
+program exits or you stop it with Ctrl-C, the pane stays open with its
+output. Press Up and Enter to run the command again.
+
+**Personal layouts.** [Defaults](dotfiles/config/workspace/default.sh)
+open Claude, Neovim and a shell. In
+`dotfiles/config/workspace/projects/<main checkout name>.sh`, override
+either `setup` (once per new worktree) or `workspace` (layout), or both.
+See [Coco](dotfiles/config/workspace/projects/coco.sh) for a project that
+calls its own setup and development scripts.
+
+- `tab "Editor" nvim` names the tab and starts a command. Omit the command
+  for a shell. `tab "Shell"` places the original shell, otherwise it goes last.
+- `split right 40 bin/jobs` gives the new pane 40% of the primary pane in
+  the latest tab. Directions are `left`, `right`, `above` and `below`.
+- `target "Editor"` chooses the opening tab by name. Omit it to open the
+  first tab. A missing name also falls back to the first tab with a warning.
 
 **Review plans.** Leaf's hooks open Claude Code's plan (when it asks to exit
 plan mode) in a Leaf pane beside the agent: `c` comments a line, `V` a
@@ -315,13 +346,14 @@ Projects declare their own runtimes in `mise.toml`, `.ruby-version` or
 
 ```sh
 test/run              # lint, dotfiles, shell, scripts (a few seconds)
+test/run workspace    # real layouts on a temporary Rex server (needs rex)
 test/run linux        # full bootstrap in a clean ubuntu:24.04 container (needs Docker)
 ```
 
 Tests use throwaway home directories and reuse the invoking user's mise
 installs (`DEV_SETUP_TEST_MISE_DATA_DIR` to change that). They never run
 interactive or privileged macOS provisioning. CI runs the Linux container
-test on x64 and arm64, and the other suites on macOS.
+test on x64 and arm64, and the default suites on macOS.
 
 ## Known limitations and manual steps
 

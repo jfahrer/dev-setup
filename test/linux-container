@@ -90,10 +90,10 @@ if [[ -z "$missing_libs" ]]; then pass "terminal-browser finds its shared librar
 fi
 
 step "test suites inside the container"
-if as_user bash -lc "cd $repo && test/run lint dotfiles shell scripts" >/tmp/suites.log 2>&1; then
-  pass "lint, dotfiles, shell and scripts suites pass on Linux"
+if as_user bash -lc "cd $repo && test/run lint dotfiles shell scripts workspace" >/tmp/suites.log 2>&1; then
+  pass "all suites pass on Linux"
 else
-  fail "lint, dotfiles, shell and scripts suites pass on Linux"
+  fail "test suites on Linux"
 fi
 grep -E -A4 '^(not ok|[0-9]+ passed)' /tmp/suites.log
 

@@ -9,6 +9,7 @@
 #   dotfiles  rcm linking, conflicts, stale links, migration from ~/.dotfiles
 #   shell     Bash startup in every execution context
 #   scripts   platform guards, trusted PATH, script/update safety
+#   workspace workspace launcher in an isolated Rex server (needs rex)
 #   linux     full bootstrap twice in a clean Ubuntu container (needs Docker)
 #
 # Interactive and privileged macOS provisioning (macos/bootstrap, security,
@@ -33,7 +34,7 @@ for suite in "${suites[@]}"; do
     sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
-  lint | dotfiles | shell | scripts | linux) ;;
+  lint | dotfiles | shell | scripts | workspace | linux) ;;
   *)
     printf 'unknown suite: %s\n' "$suite" >&2
     exit 2
