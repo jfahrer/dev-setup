@@ -1,7 +1,8 @@
 # dev-setup
 
-The single source of truth for my personal development environment: dotfiles,
-shared tooling configuration, and macOS provisioning.
+The single source of truth for my personal development environment on macOS,
+Debian/Ubuntu and Docker sandboxes: dotfiles, the shared mise toolchain,
+macOS and Linux provisioning, and the sandbox kit.
 
 It consolidates two earlier repositories, whose complete histories are
 preserved here:
@@ -640,6 +641,43 @@ Interactive and privileged macOS provisioning (`macos/bootstrap`,
 
 CI (`.github/workflows/ci.yml`) runs the Linux container test on x64 and
 arm64, and the other suites on macOS.
+
+## Known limitations and manual steps
+
+Open issues and their workarounds are tracked in [TODO.md](TODO.md).
+
+**Manual steps that remain:**
+
+- After a Mac bootstrap, [macos/MANUAL.md](macos/MANUAL.md): accounts,
+  1Password, Alfred, Rex themes, the dark-notify login item.
+- Once per Mac: `sbx secret set` for GitHub and OpenAI. Once per sandbox:
+  approve its credentials when it is created, sign Claude Code in
+  (`/login`), add its Rex host in the Rex app, and trust Codex's hooks
+  (`/hooks`). Agents ask once per repository to run `leaf plan` and
+  `leaf review`.
+
+**Limitations:**
+
+- No browser in sandboxes: terminal-browser (also Leaf's browser) doesn't
+  run there yet, so agents can't drive a browser in a sandbox and you can't
+  watch one (PROJECT.md phase 12). On the Mac it works inside Rex.
+- Rex app: keep Remote Control off while sandboxes are connected; it applies
+  to every host. Hosts added on the command line don't show in the app.
+  `Cmd-j` can't switch to a sandbox session.
+- Codex doesn't resume after a Rex or sandbox restart (`codex resume
+  --last`), its plan hook doesn't fire (use the `leaf-plan` skill), and its
+  own sandbox asks before every `git commit` in a `git wt` worktree. opencode
+  and Neovim don't resume either.
+- Sandboxes reach GitHub with the Mac's full `gh` token, injected by the sbx
+  proxy; the sandbox never sees it, but it isn't limited to some repositories.
+- The kit is read when a sandbox is created: changes to `sandbox/kit.yaml`
+  need `script/sandbox recreate`, and sandboxes only see pushed commits.
+- Not version-locked: Homebrew packages (including the Mac's Rex and mise),
+  Debian packages, and the Linux mise and Rex releases beyond the approval
+  check described in [Package management](#package-management).
+- Clean macOS provisioning isn't tested automatically: CI runs the dotfiles,
+  shell and script suites on macOS, but `macos/bootstrap`, `macos/security`
+  and `macos/defaults` only run by hand; check them with `macos/verify`.
 
 ## Cheat sheets
 
