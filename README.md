@@ -134,15 +134,16 @@ volume's size or path, restore the compatible kit settings before retrying.
   any process in a connected sandbox can run actions in the Mac app. Key
   bindings don't need it: they run on the Mac's server and reach sandbox
   sessions through it (`dotfiles/config/rex/lib/server.lua`).
-- `Cmd-j` also works in a sandbox, though the app can't switch to a sandbox
-  session by ID. It asks the app for New Session there, which the app shows,
-  and `dotfiles/config/rex/scripts/show-new-session` turns that into the
-  directory's session: a shell in the directory, or the tabs of its existing
-  session moved over with their programs running (the old session ends). The
-  helper logs to `~/.local/state/rex/show-new-session.log`.
+- In a sandbox, `Cmd-j` always opens a new session, since the app can't switch
+  to a sandbox session by ID. It asks the app for New Session, which the app
+  shows, and `dotfiles/config/rex/scripts/show-new-session` puts a shell in the
+  directory in it and names it. A session already open for the directory stays
+  as it is; pick it in the sidebar. The helper logs to
+  `~/.local/state/rex/show-new-session.log`.
 - Sessions are named after their directory, or `<repo>/<branch>` for a
   worktree. Agents don't rename them (`rex skill setup
-  --session-naming=false`), so `Cmd-j` finds a directory's session again.
+  --session-naming=false`), so `Cmd-j` on the Mac finds a directory's session
+  again.
 
 ### Credentials and network
 

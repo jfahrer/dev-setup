@@ -84,34 +84,22 @@ local function session_for_dir(S, dir)
 	return created.session_id
 end
 
--- Show the session for dir on another host (ctx.server). The app can't select a
+-- Open a new session for dir on another host (ctx.server). The app can't select a
 -- session there by ID, but shows one it creates itself with New Session, on the
 -- current host. So start scripts/show-new-session on the Mac, which waits for that
--- session and makes it the one for dir (moving an existing session's tabs into it),
--- and ask the app for New Session. The queued action only runs once this returns,
--- so the helper has to wait for it outside the action.
+-- session and puts a shell in dir in it, and ask the app for New Session. The
+-- queued action only runs once this returns, so the helper has to wait for it
+-- outside the action. A session already open for dir is left alone: this opens
+-- another one.
 local function show_on_host(ctx, S, dir)
-	local name = M.session_name(dir)
-	local view = S.session.view({})
-	local list = S.call("session.list", {})
-	local existing = ""
-	local known = {}
-	for _, s in ipairs(list and list.sessions or {}) do
-		known[#known + 1] = s.session_id
-		if s.label == name then
-			existing = s.session_id
-		end
-	end
-	if view and existing == view.session_id then
-		return
-	end
 	local home = os.getenv("HOME") or ""
 	local config = os.getenv("XDG_CONFIG_HOME") or (home .. "/.config")
 	local data = os.getenv("XDG_DATA_HOME") or (home .. "/.local/share")
 	local shims = (os.getenv("MISE_DATA_DIR") or (data .. "/mise")) .. "/shims"
-	local argv = { config .. "/rex/scripts/show-new-session", ctx.server, name, dir, existing }
-	for _, id in ipairs(known) do
-		argv[#argv + 1] = id
+	local argv = { config .. "/rex/scripts/show-new-session", ctx.server, M.session_name(dir), dir }
+	local list = S.call("session.list", {})
+	for _, s in ipairs(list and list.sessions or {}) do
+		argv[#argv + 1] = s.session_id
 	end
 	local h, err = rex.exec.start(argv, {
 		detach = true,
@@ -124,10 +112,10 @@ local function show_on_host(ctx, S, dir)
 end
 
 -- cmd+j: pick a directory in ~/workspace or ~ on the server of the current session
--- (the Mac, or a sandbox), then switch to the session named after it, creating it
--- there if needed (like the old tmux prefix K with `tat`). The switch comes from the
--- key press, so it works with the app's Remote Control off. On another host it goes
--- through New Session (show_on_host).
+-- (the Mac, or a sandbox). On the Mac, switch to the session named after it, creating
+-- it if needed (like the old tmux prefix K with `tat`); the switch comes from the key
+-- press, so it works with the app's Remote Control off. On another host, always open
+-- a new session for it (show_on_host).
 function M.pick_dir(ctx)
 	local S = server.of(ctx)
 	local res, err = rex.ui.pick({ title = "Open session for directory", items = dir_items(S, ctx) })
