@@ -7,6 +7,7 @@ local T = "com.superlogical.terminal"
 -- The directories in ~/workspace and ~ on the session's server, as picker items
 -- ({ id = absolute path, title = path shown with ~ }), and that server's home. The
 -- worktrees in a <repo>.worktrees directory (git wt) are listed in its place.
+-- lost+found, which a sandbox's workspace volume has, is left out.
 local function dir_items(S, ctx)
 	local items, seen, home = {}, {}, nil
 	local function list(dir)
@@ -17,7 +18,9 @@ local function dir_items(S, ctx)
 		home = home or (res.home ~= "" and res.home) or nil
 		local names = {}
 		for _, e in ipairs(res.entries or {}) do
-			names[#names + 1] = e.name
+			if e.name ~= "lost+found" then
+				names[#names + 1] = e.name
+			end
 		end
 		table.sort(names)
 		return res.path, names

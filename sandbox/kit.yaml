@@ -58,6 +58,23 @@ capabilities:
               echo "warning: sandbox services did not start; run ~/.dev-setup/sandbox/startup" >&2
             exit 0
 
+  # State that outlives the sandbox. sbx keeps these volumes when the sandbox
+  # is removed and attaches them again to a new sandbox of the same name
+  # (script/sandbox recreate). Everything else is rebuilt from this
+  # repository. Sizes are limits, not reservations; changing one makes sbx
+  # refuse to recreate the sandbox until the old volume is removed.
+  #   workspace: repositories, worktrees, uncommitted work, project caches
+  #   .claude, .codex: agent conversations, settings, trusted hooks
+  #   rex state: the server's identity and its saved sessions
+  - type: com.docker.sandbox/volume@1
+    config: {path: /home/agent/workspace, size: 200g}
+  - type: com.docker.sandbox/volume@1
+    config: {path: /home/agent/.claude, size: 10g}
+  - type: com.docker.sandbox/volume@1
+    config: {path: /home/agent/.codex, size: 10g}
+  - type: com.docker.sandbox/volume@1
+    config: {path: /home/agent/.local/state/rex, size: 2g}
+
   # The Rex server's HTTP listener. sbx publishes it on the Mac's loopback
   # only; script/sandbox registers it with the Mac's Rex client.
   - type: com.docker.sandbox/port@1

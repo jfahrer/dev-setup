@@ -12,7 +12,7 @@ set -euo pipefail
 REX="${REX_BIN_DIR:+$REX_BIN_DIR/}rex"
 
 dir="$(
-  { [ -n "${WS:-}" ] && find "$WS" -mindepth 1 -maxdepth 1 -type d
+  { [ -n "${WS:-}" ] && find "$WS" -mindepth 1 -maxdepth 1 -type d ! -name lost+found
     find "$HOME" -mindepth 1 -maxdepth 1 -type d; } 2>/dev/null |
     while IFS= read -r d; do
       if [[ "$d" == *.worktrees ]] && [ -n "$(find "$d" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ]; then
