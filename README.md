@@ -340,8 +340,9 @@ the Rex app, and trust Codex's hooks (`/hooks`).
   browser of its own; mise's postinstall adjusts terminal-browser's launcher
   for both (`script/lib/terminal-browser-postinstall`), leaving the
   variables to everything else (Neovim reaches the Mac clipboard through
-  them). Chromium trusts the sbx proxy's CA once `sandbox/startup` adds it to
-  `~/.pki/nssdb`.
+  them). `sandbox/startup` adds the sbx proxy's CA to `~/.pki/nssdb`, which
+  Chromium trusts, and gives `/dev/shm` half the memory instead of Docker's
+  64 MB, which the browser's frames outgrow.
 - Rex app: Remote Control applies to every host, so it stays off while
   sandboxes are connected; `Cmd-j` can't switch to a sandbox session.
 - Codex doesn't resume after a restart and its plan hook doesn't fire;

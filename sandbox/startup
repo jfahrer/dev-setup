@@ -50,6 +50,20 @@ if ! grep -qxF -- "$managed_gitconfig" <<<"$(git config --file "$HOME/.gitconfig
   git config --file "$HOME/.gitconfig" --add include.path "$managed_gitconfig"
 fi
 
+# Shared memory: Docker gives a container 64 MB of /dev/shm. terminal-browser
+# (Leaf's browser) passes its frames through it, several hundred MB for one
+# browser in a full-screen pane; with 64 MB it dies of SIGBUS while drawing
+# and leaves its segments behind, so every later start fails too. Linux
+# machines give /dev/shm half the memory; it only takes what is used. The
+# size doesn't survive a restart, so it is set on every start.
+shm_want_kb=$(($(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 2))
+shm_have_kb="$(df -k --output=size /dev/shm 2>/dev/null | tail -n 1 | tr -d ' ')"
+if ((${shm_have_kb:-0} < shm_want_kb * 9 / 10)); then
+  progress "Giving /dev/shm half the memory (was ${shm_have_kb:-?} KB)"
+  as_root mount -o remount,size=50% /dev/shm ||
+    warn "could not enlarge /dev/shm; terminal-browser may crash while drawing."
+fi
+
 # The sbx proxy intercepts HTTPS with its own CA, which sbx adds to the
 # system's certificates. Chromium (terminal-browser, Leaf's browser) reads
 # only its own database, ~/.pki/nssdb; without the CA there every HTTPS page
