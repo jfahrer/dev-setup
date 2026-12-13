@@ -14,10 +14,10 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
 require_os linux
 
-# rcm: the sandbox tag, and no ~/.gitconfig link yet. On the sandbox's first
-# start, after this hook, sbx runs `git config --global` to set up Git for
-# bind-mounted workspaces, which would write through a link into this
-# repository. sandbox/startup links ~/.gitconfig once sbx is done.
+# rcm: the sandbox tag, and no ~/.gitconfig link. On the sandbox's first
+# start, after this hook, sbx runs `git config --global` to set up Git, which
+# would write through a link into this repository. The file stays sbx's;
+# sandbox/startup includes the managed configuration in it.
 rcrc_local="$HOME/.rcrc.local"
 # shellcheck disable=SC2016 # expanded by rcm, which sources the file
 for line in 'TAGS="$TAGS sandbox"' 'EXCLUDES="$EXCLUDES gitconfig"'; do
