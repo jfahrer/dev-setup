@@ -8,7 +8,7 @@
 - [ ] sandbox: Map oMLX to 127.0.0.1:8000 with host-port@1 once sbx supports
       it, and drop sandbox/opencode.json
 - [ ] rex: programs that don't come back after a Rex or sandbox restart
-      (Claude Code does). Until fixed, restart them by hand.
+      (Claude Code and Neovim do). Until fixed, restart them by hand.
   - [ ] Codex: rarely reports how to resume it (OSC 7577); the Mac's one
         report was rejected with `no_rule`. By hand: `codex resume --last`.
         Codex 0.177 runs sessions in a shared background server by default,
@@ -16,8 +16,6 @@
         (sandbox/codex.toml), but Rex still didn't resume Codex there.
   - [ ] opencode: Rex has a built-in rule, but opencode doesn't report a
         session to resume. By hand: `opencode --continue`.
-  - [ ] nvim: no Rex rule and no report. Could report from an autocmd and
-        restore with LazyVim's session plugin (persistence.nvim).
 - [ ] rex: ask Superlogical for Remote Control per host (sandboxes must not
       drive the Mac app), `session.select` across hosts (Cmd-j can't switch
       to a sandbox session), `rex.ui` prompts in the Mac app, and showing

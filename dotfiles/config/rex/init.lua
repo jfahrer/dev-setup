@@ -199,6 +199,19 @@ rex.bind("cmd+j", "session_from_dir")
 rex.bind("cmd+[", "session.previous")
 rex.bind("cmd+]", "session.next")
 
+-- Neovim after a Rex or sandbox restart. Neovim reports nothing, so Rex detects it
+-- in the foreground (`nvim`, or `nvim` with one argument such as a file or `.`) and
+-- runs `run` in its place, in the directory it ran in. LazyVim's persistence.nvim
+-- saves the session for that directory on exit, also on the SIGHUP a restart
+-- sends; `run` loads it. Two Neovims in one directory share that session.
+for name, command in pairs({ nvim = { "nvim" }, ["nvim-arg"] = { "nvim", rex.match.any } }) do
+	rex.set("resume.trust." .. name, {
+		command = command,
+		detect = true,
+		run = { "nvim", "+lua require('persistence').load()" },
+	})
+end
+
 -- Leaf: its command palette actions (Leaf: Review Diff, Open Document…, Open
 -- Browser, ...). script/reconcile installs Leaf's own plugin outside this repository
 -- (script/lib/agents.sh), for the locked Leaf version. The actions run `leaf` from
