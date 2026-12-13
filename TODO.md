@@ -2,6 +2,8 @@
 
 ## Open issues
 
+- [ ] sandbox: Persist opencode state across re-creations
+- [ ] agnets: Manage skills across harnesses
 - [ ] sandbox: GitHub credential: sandboxes use the Mac's `gh auth token`
       (full account access, proxy-injected). Replace it with a fine-grained
       token limited to the repositories agents work on.
