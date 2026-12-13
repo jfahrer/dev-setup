@@ -14,4 +14,3 @@ Complete these tasks after `script/bootstrap` finishes.
 6. Start Alfred and restore license and default shortcut.
 7. Fire up nvim to trigger the setup
 8. Import Rex themes
-9. Setup dark-notify as login item

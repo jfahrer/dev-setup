@@ -1,3 +1,0 @@
-#!/bin/bash
-# Kept for muscle memory: pull the dev-setup repository and apply it.
-exec "${DEV_SETUP_DIR:-$HOME/.dev-setup}/script/update" "$@"

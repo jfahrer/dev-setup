@@ -2,27 +2,11 @@ export DOCKER_HIDE_LEGACY_COMMANDS=true
 
 # Docker / Compose
 alias d=docker
-alias dr="donner run"
-alias da='eval $(donner aliases)'
 alias ds="docker stats"
-alias dc=docker-compose
-alias dl="docker-compose logs --tail 50 -f"
-alias dla="docker-compose logs"
-alias dcr="docker-compose run --rm"
-alias dce="docker-compose exec"
+alias dc="docker compose"
+alias dl="docker compose logs --tail 50 -f"
+alias dla="docker compose logs"
+alias dcr="docker compose run --rm"
+alias dce="docker compose exec"
 
 complete -F _docker d
-complete -F _docker_compose dc
-
-
-# Initialize Donner
-if [ -e .donner.yml ]
-then
-  eval $(donner aliases --strict --fallback)
-fi
-
-# Kubernetes
-alias k="kubectl"
-
-complete -F __start_kubectl ak
-complete -F __start_kubectl k

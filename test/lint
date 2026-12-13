@@ -44,11 +44,4 @@ else
   fail "shellcheck (errors only): shell dotfiles" "$out"
 fi
 
-for file in "${dotfiles[@]}"; do
-  if ! bash -n "$file" 2>"$TEST_TMP/syntax"; then
-    fail "bash -n $file" "$(cat "$TEST_TMP/syntax")"
-  fi
-done
-pass "bash -n: shell dotfiles parse"
-
 finish
