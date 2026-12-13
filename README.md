@@ -18,7 +18,7 @@ overwrite files they do not manage, or restart the Mac.
 | Command | Purpose | Changes |
 | --- | --- | --- |
 | `script/bootstrap` | Initial provisioning of a new Mac or Debian/Ubuntu machine | Machine-level settings, packages, everything below |
-| `script/reconcile [STEP...]` | Apply the configuration in this checkout | Missing packages, Bash-it, dotfile links, mise tools, theme-sync agent |
+| `script/reconcile [STEP...]` | Apply the configuration in this checkout | Missing packages, Bash-it, dotfile links, mise tools, agent integrations, theme-sync agent |
 | `script/update` | Pull approved changes (fast-forward only), then reconcile | Checkout, then as reconcile |
 | `script/upgrade [tools] [bash-it]` | Propose newer tool versions (Mac only) | `mise.lock`, `versions/bash-it`, installed tools; nothing is committed |
 | `script/verify` | Read-only check of the development environment | Nothing |
@@ -40,8 +40,10 @@ a project's `mise.toml` therefore never affect provisioning.
 dev-setup/
 ├── install              # Public entry point: clone to ~/.dev-setup, run script/bootstrap
 ├── dotfiles/            # rcm-managed dotfiles (DOTFILES_DIRS in dotfiles/rcrc)
+│   ├── bin/             # ~/bin: git wt, leaf-global, ...
 │   ├── tag-macos/       # Linked only on macOS (theme scripts, Ghostty, global runtimes)
-│   └── tag-linux/       # Linked only on Linux (empty for now)
+│   ├── tag-linux/       # Linked only on Linux (empty for now)
+│   └── tag-sandbox/     # Linked only in Docker sandboxes (mise trust for ~/workspace)
 ├── bash-it/components   # Bash-it components to enable
 ├── versions/bash-it     # Pinned Bash-it revision
 ├── macos/               # macOS-only provisioning
@@ -63,9 +65,10 @@ dev-setup/
 │   ├── kit.dockerfile   # Base image (sbx's shell image, unchanged)
 │   ├── bootstrap        # Provisioning inside a new sandbox (install hook)
 │   ├── startup          # Starts the sandbox's Rex server (startup hook, every start)
+│   ├── codex.toml       # /etc/codex/config.toml: no shared Codex server, no self-updates
 │   └── opencode.json    # opencode override: oMLX through the sbx proxy
 ├── script/              # Shared lifecycle commands (see above)
-│   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh
+│   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh, agents.sh
 │   └── migrate-dotfiles # One-time move of symlinks from ~/.dotfiles
 ├── test/                # Automated checks
 └── .github/workflows/   # CI
@@ -136,10 +139,11 @@ commands work as usual. Options after the name in `create` go to `sbx create`
 **Create.** sbx builds the kit in `sandbox/` and starts the VM. The kit's
 install hook clones this repository (from GitHub, so only pushed commits)
 to `~/.dev-setup` and runs `sandbox/bootstrap`: the `sandbox` rcm tag, the
-ordinary `script/bootstrap` for Linux, Rex's agent hooks for Claude Code and
-Codex, and Neovim plugins at the commits in `lazy-lock.json`. `~/.gitconfig`
-is left to sbx, which writes its own settings there; shells read the managed
-Git configuration through `GIT_CONFIG_GLOBAL`. Creating takes about four
+ordinary `script/bootstrap` for Linux (which also sets up the agent
+integrations), Codex's system configuration, and Neovim plugins at the
+commits in `lazy-lock.json`. `~/.gitconfig` is left to sbx, which writes its
+own settings there; shells read the managed Git configuration through
+`GIT_CONFIG_GLOBAL`. Creating takes about four
 minutes.
 
 **Start.** On every start the kit's startup hook runs `sandbox/startup`,
@@ -197,6 +201,101 @@ service on the Mac's loopback is `localhost:PORT` in a rule and
 way: `sandbox/opencode.json` (through `OPENCODE_CONFIG`) overrides only its
 address. opencode keeps a background service (`opencode serve --service`);
 stop it after changing its configuration.
+
+## Tasks: worktrees, agents and reviews
+
+One persistent sandbox per project (or the Mac), one Git worktree per task,
+one Rex session per worktree. Everything below is plain Git, Rex, Leaf and
+the agents' own commands; the only helper is `git wt`.
+
+**Layout.** Repositories are cloned to `~/workspace/REPO`. Worktrees live
+next to the clone, outside it, so no tool in the main checkout sees them:
+
+```
+~/workspace/app                  # main checkout
+~/workspace/app.worktrees/fix-x  # branch fix-x
+~/workspace/app.worktrees/feat-y # branch feat/y (a / becomes -)
+```
+
+**Start a task.**
+
+```sh
+cd ~/workspace/app
+git wt fix-x            # new branch from HEAD, or check out fix-x / origin/fix-x
+```
+
+`git wt` prints the worktree's path and copies an untracked
+`mise.local.toml` from the main checkout. Then `Cmd-j` lists the worktree
+(in place of `app.worktrees`) and opens its session, `app/fix-x`; or, on the
+command line, `rex -S sbx-NAME new app/fix-x --cwd ~/workspace/app.worktrees/fix-x`.
+Agents don't rename sessions, so `Cmd-j` finds the same session again.
+
+In the worktree's session, start an agent as usual (`claude`, `codex`), as
+many as the task needs, in more tabs or panes. Each worktree uses its own
+`mise.toml` versions and `./bin` binstubs; in sandboxes, mise trusts every
+configuration under `~/workspace` without `mise trust`. The first agent run
+in a repository asks to trust it; that covers all its worktrees.
+
+**Review plans.** Leaf's hooks hand Claude Code's plan (plan mode, when it
+asks to exit) to a Leaf pane beside the agent. Go through it block by block:
+`c` comments a line, `V` a selection, `B` a block, then `S` sends the
+review: approve, or request changes, which the agent addresses before it
+asks again. Codex's plan hook doesn't fire with Codex 0.177 (see TODO.md);
+ask Codex to hand its plan to Leaf instead ("review the plan in leaf"):
+its `leaf-plan` skill writes it to a file and runs `leaf plan --wait`.
+
+**Review changes.** Ask the agent for a review ("hand me the change in
+leaf"): its `leaf-review` skill runs `leaf review`, and the verdict and
+line comments go back to it. By hand, in any pane of the worktree:
+`leaf diff` (working tree), `leaf diff --staged`, `leaf diff --branch`
+(against the merge base), `leaf diff --base main`, or `leaf pr`. With a
+document, `leaf FILE` reads Markdown, HTML, PDFs and office files; select
+text and press `@` to ask the agent about it. Agents ask permission to run
+`leaf plan` and `leaf review` the first time in a repository; allow them
+for the repository.
+
+**Resume.** Agents keep running when the Rex app disconnects. After a
+sandbox restart, Rex restores the sessions, and Claude Code resumes its
+conversation by itself. Codex doesn't yet: run `codex resume --last` in the
+worktree, which picks that worktree's latest conversation. `claude
+--continue` does the same for Claude Code.
+
+**Finish.** Merge or push the branch as usual (`gh pr create`, `leaf pr`),
+then remove the worktree and its session:
+
+```sh
+git worktree remove ~/workspace/app.worktrees/fix-x
+git branch -d fix-x
+rex kill app/fix-x       # or close it in the Rex app
+```
+
+Worktrees in one sandbox are for organization only: every agent there can
+read and change all of them. Use a separate sandbox when a task needs
+isolation.
+
+### Agent integrations
+
+`script/reconcile` (its `agents` step) runs the tools' own setup on every
+machine, so the agents' configuration follows the locked versions:
+
+- `rex skill setup --session-naming=false`: Rex's skill, and session hooks
+  that tell Claude Code and Codex which pane they run in, report their
+  status, and let Rex resume them;
+- `leaf agent setup`: Leaf's plan-review hooks and its skills (`leaf`,
+  `leaf-plan`, `leaf-review`, ...). The hooks run `~/bin/leaf-global`, which
+  starts the locked Leaf from any directory, so they keep working across
+  Leaf upgrades;
+- `leaf rex install`, written to `~/.local/share/dev-setup/leaf-rex/` and
+  loaded by `dotfiles/config/rex/init.lua`: Leaf's command palette actions
+  (Leaf: Review Diff, Open Document, Review This Branch, ...).
+
+These write machine-local files (`~/.claude/settings.json`,
+`~/.codex/hooks.json`, skills in `~/.claude/skills` and `~/.agents/skills`)
+and change only their own entries. Codex asks to trust a new or changed hook
+once (`/hooks` in Codex). In sandboxes, `/etc/codex/config.toml` links to
+`sandbox/codex.toml`, which keeps Codex from handing sessions to a shared
+background server (whose hooks can't see the agent's pane) and from
+downloading its own updates.
 
 ## Migrating from ~/.dotfiles
 
