@@ -4,7 +4,6 @@
 # script/reconcile repairs most of them. Machine-level macOS settings are
 # checked separately by macos/verify.
 
-
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=lib/dotfiles.sh
 source "$DEV_SETUP_ROOT/script/lib/dotfiles.sh"
@@ -21,40 +20,9 @@ macos) login_bash="$(brew --prefix 2>/dev/null || echo /opt/homebrew)/bin/bash" 
 linux) login_bash=/bin/bash ;;
 esac
 
-# Run Bash the way a new terminal, an agent or a service would: a clean
-# environment, the user's dotfiles, and no inherited PATH.
-fresh_bash() {
-  env -i HOME="$HOME" USER="$(id -un)" TERM="${TERM:-xterm-256color}" \
-    PATH=/usr/bin:/bin:/usr/sbin:/sbin "$login_bash" "$@" 2>/dev/null
-}
-
-# The last line a fresh shell prints. Interactive login shells may print a
-# banner first (Docker sandbox images do, from /etc/profile.d).
-fresh_bash_last_line() {
-  fresh_bash "$@" | tail -n 1
-}
-
-mise_install_dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/installs"
-mise_shims_dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
-
-interactive_resolves_mise_tools() {
-  local out
-  out="$(fresh_bash -lic 'type -P nvim rg claude' </dev/null)"
-  [[ "$(grep -c "^$mise_install_dir/" <<<"$out")" == 3 ]]
-}
-
-noninteractive_resolves_mise_tools() {
-  local out
-  out="$(fresh_bash -lc 'type -P nvim rg claude')"
-  [[ "$(grep -c "^$mise_shims_dir/" <<<"$out")" == 3 ]]
-}
-
-binstubs_come_first() {
-  local first
-  first="$(fresh_bash_last_line -lic 'printf "\n%s" "${PATH%%:*}"' </dev/null)"
-  [[ "$first" == ./bin ]]
-}
-
+# The login shell starts without errors in a clean environment, the way a new
+# terminal, an agent or a service starts it. How shells resolve tools is
+# covered by test/shell.
 shell_starts_cleanly() {
   local errors
   errors="$(env -i HOME="$HOME" USER="$(id -un)" TERM=xterm-256color PATH=/usr/bin:/bin \
@@ -98,9 +66,6 @@ check "Rex and Leaf integrations for Claude Code and Codex" agents_in_sync
 
 progress "Shell"
 check "login shell starts without errors" shell_starts_cleanly
-check "interactive shells use mise tools" interactive_resolves_mise_tools
-check "non-interactive shells reach mise tools through shims" noninteractive_resolves_mise_tools
-check "./bin comes first in PATH" binstubs_come_first
 
 if [[ "$os" == macos ]]; then
   progress "macOS"
