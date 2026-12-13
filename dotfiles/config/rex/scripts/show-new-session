@@ -1,0 +1,83 @@
+#!/bin/bash
+# Started on the Mac by cmd+j (lib/sessions.lua) for a session on another host,
+# such as a sandbox. Rex.app 1.0.0 can't select another host's session by ID
+# (session.select looks on the Mac's server only), but it shows a session it
+# creates itself with New Session, on the current host. cmd+j asks for one and
+# this helper waits for it, then makes it the session for DIR:
+#   - no session for DIR yet: puts a shell in DIR in its window and names it NAME;
+#   - EXISTING session for DIR: moves its tabs over, programs still running, ends
+#     the emptied session and takes its name.
+# The app keeps showing the window it opened (see config/workspace/backends/rex.sh),
+# so the new shell is swapped into it rather than shown in a window of its own.
+#
+# Usage: show-new-session HOST NAME DIR EXISTING|"" KNOWN_SESSION_ID...
+# Logs to ~/.local/state/rex/show-new-session.log.
+set -euo pipefail
+
+host=$1 name=$2 dir=$3 existing=$4
+shift 4
+known=" $* "
+
+log="${XDG_STATE_HOME:-$HOME/.local/state}/rex/show-new-session.log"
+mkdir -p "${log%/*}"
+exec >>"$log" 2>&1
+echo "--- $(date '+%F %T') host=$host name=$name dir=$dir existing=${existing:-none}"
+
+r() {
+  rex --autostart=false -S "$host" "$@"
+}
+
+# The session New Session created: the first one on HOST that cmd+j didn't list.
+new=""
+for _ in $(seq 50); do
+  while IFS= read -r id; do
+    if [[ "$known" != *" $id "* ]]; then
+      new=$id
+      break 2
+    fi
+  done < <(r session ls --json | jq -r '.sessions[].session_id')
+  sleep 0.2
+done
+[[ -n "$new" ]] || { echo "no new session on $host after 10s"; exit 1; }
+echo "new session $new"
+
+view="$(r session inspect "$new" --json)"
+starter_window="$(jq -er '.windows[0].window_id' <<<"$view")"
+starter_block="$(jq -er '.windows[0].layers[0].blocks[0].block_id' <<<"$view")"
+
+if [[ -n "$existing" ]]; then
+  old="$(r session inspect "$existing" --json)"
+  active="$(jq -r '.active_window_id' <<<"$old")"
+  while IFS= read -r window; do
+    focus=false
+    [[ "$window" == "$active" ]] && focus=true
+    r api call session.transfer_window "$(jq -nc --arg s "$existing" --arg w "$window" \
+      --arg t "$new" --argjson f "$focus" \
+      '{session_id: $s, window_id: $w, to_session_id: $t, focus: $f}')" >/dev/null
+    echo "moved $window (focus $focus)"
+  done < <(jq -r '.windows[].window_id' <<<"$old")
+  r window close -s "$new" "$starter_window"
+  echo "closed starter window"
+  # End the old session only once it is empty, so nothing still running in it ends.
+  if r session ls --json | jq -e --arg id "$existing" 'any(.sessions[]; .session_id == $id)' >/dev/null; then
+    left="$(r session inspect "$existing" --json | jq '.windows | length')"
+    if [[ "$left" == 0 ]]; then
+      r kill "$existing" >/dev/null
+      echo "ended old session"
+    else
+      echo "old session still has $left windows; left it"
+    fi
+  else
+    echo "old session ended by itself"
+  fi
+else
+  created="$(r window new -s "$new" -c "$dir" --focus=false --json)"
+  window="$(jq -er '.window_id' <<<"$created")"
+  block="$(jq -er '.block_ids[0]' <<<"$created")"
+  r swap -s "$new" "$starter_block" "$block" >/dev/null
+  r window close -s "$new" "$window"
+  echo "shell in $dir"
+fi
+
+r session rename "$new" "$name" >/dev/null
+echo "named $name"

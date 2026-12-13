@@ -26,7 +26,7 @@ done < <(find install script macos linux sandbox test -type f -print0 | sort -z)
 dotfiles=()
 while IFS= read -r -d '' file; do
   is_shell_script "$file" && dotfiles+=("$file")
-done < <(find dotfiles/bin dotfiles/config/workspace dotfiles/tag-*/bin -type f -print0 2>/dev/null | sort -z)
+done < <(find dotfiles/bin dotfiles/config/workspace dotfiles/config/rex/scripts dotfiles/tag-*/bin -type f -print0 2>/dev/null | sort -z)
 # Shell configuration without a shebang.
 dotfiles+=(dotfiles/bash_env dotfiles/bashrc dotfiles/bash_profile dotfiles/prompt.bash
   dotfiles/aliases dotfiles/custom_functions dotfiles/docker_helpers dotfiles/fzf.bash

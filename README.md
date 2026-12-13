@@ -152,8 +152,12 @@ removed (`sbx volume rm`).
   any process in a connected sandbox can run actions in the Mac app. Key
   bindings don't need it: they run on the Mac's server and reach sandbox
   sessions through it (`dotfiles/config/rex/lib/server.lua`).
-- `Cmd-j` lists and creates sessions in a sandbox, but the app can't switch to
-  a sandbox session by ID: pick it in the sidebar.
+- `Cmd-j` also works in a sandbox, though the app can't switch to a sandbox
+  session by ID. It asks the app for New Session there, which the app shows,
+  and `dotfiles/config/rex/scripts/show-new-session` turns that into the
+  directory's session: a shell in the directory, or the tabs of its existing
+  session moved over with their programs running (the old session ends). The
+  helper logs to `~/.local/state/rex/show-new-session.log`.
 - Sessions are named after their directory, or `<repo>/<branch>` for a
   worktree. Agents don't rename them (`rex skill setup
   --session-naming=false`), so `Cmd-j` finds a directory's session again.
@@ -376,7 +380,9 @@ the Rex app, and trust Codex's hooks (`/hooks`).
   Chromium trusts, and gives `/dev/shm` half the memory instead of Docker's
   64 MB, which the browser's frames outgrow.
 - Rex app: Remote Control applies to every host, so it stays off while
-  sandboxes are connected; `Cmd-j` can't switch to a sandbox session.
+  sandboxes are connected. The app can't select a sandbox session by ID, so
+  `Cmd-j` reaches an existing one by moving its tabs into a new session, which
+  gets a new ID (and may move in the sidebar).
 - Codex doesn't resume after a restart and its plan hook doesn't fire;
   opencode and Neovim don't resume either.
 - Sandboxes reach GitHub with the Mac's full `gh` token, injected by the sbx
