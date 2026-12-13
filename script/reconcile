@@ -12,7 +12,7 @@
 #   dotfiles  rcm links; reports conflicts and removes stale links
 #   mise      the locked mise toolchain
 #   agents    Rex's and Leaf's own integrations for Claude Code and Codex
-#   services  the theme-sync launchd agent and sbx settings (macOS)
+#   services  sbx settings (macOS)
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=lib/dotfiles.sh
@@ -50,7 +50,6 @@ for step in "${steps[@]}"; do
   services)
     if [[ "$os" == macos ]]; then
       progress "Services"
-      "$DEV_SETUP_ROOT/macos/theme-sync"
       "$DEV_SETUP_ROOT/macos/sbx-settings"
     fi
     ;;

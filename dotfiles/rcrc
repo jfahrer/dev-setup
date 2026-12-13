@@ -1,5 +1,4 @@
 # rcm configuration. rcm sources this file with /bin/sh.
-EXCLUDES="README.md"
 DOTFILES_DIRS="${DEV_SETUP_DIR:-$HOME/.dev-setup}/dotfiles"
 UNDOTTED=bin
 SYMLINK_DIRS="nvim rex workspace"

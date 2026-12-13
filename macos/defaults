@@ -105,7 +105,7 @@ for dock_item in Maps Mail Music Pages Numbers TV Keynote Phone Games; do
 done
 
 progress "Adding preferred applications to the Dock"
-for dock_app in "Brave Browser" Ghostty 1Password; do
+for dock_app in "Brave Browser" 1Password; do
   if ! dock_has_persistent_app "$dock_app"; then
     dockutil --add "/Applications/$dock_app.app" --no-restart
   fi

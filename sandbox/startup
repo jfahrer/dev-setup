@@ -68,7 +68,7 @@ fi
 # system's certificates. Chromium (terminal-browser, Leaf's browser) reads
 # only its own database, ~/.pki/nssdb; without the CA there every HTTPS page
 # fails with ERR_CERT_AUTHORITY_INVALID. Checked on every start, in case sbx
-# changes its CA. certutil: libnss3-tools (linux/packages.txt).
+# changes its CA. sandbox/bootstrap installs certutil.
 proxy_ca=/usr/local/share/ca-certificates/proxy-ca.crt
 nssdb="$HOME/.pki/nssdb"
 proxy_ca_name="sbx proxy CA"

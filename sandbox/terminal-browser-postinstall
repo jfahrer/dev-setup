@@ -22,10 +22,16 @@
 
 set -euo pipefail
 
-launcher="${MISE_TOOL_INSTALL_PATH:?run by mise after installing terminal-browser}/bin/terminal-browser"
-marker="# dev-setup: sandbox adjustments (script/lib/terminal-browser-postinstall)"
+# The kit's install hook runs before sbx sets SANDBOX_ID. The rcm sandbox
+# tag is already linked by then and also survives noninteractive updates.
+tag="$(dirname "$0")/../dotfiles/tag-sandbox/config/mise/conf.d/sandbox.toml"
+[[ "$HOME/.config/mise/conf.d/sandbox.toml" -ef "$tag" ]] || exit 0
 
-grep -qxF "$marker" "$launcher" && exit 0
+launcher="${MISE_TOOL_INSTALL_PATH:?run by mise after installing terminal-browser}/bin/terminal-browser"
+marker="# dev-setup: sandbox adjustments"
+
+grep -qF "$marker" "$launcher" && exit 0
+[[ "${1:-}" != --check ]] || exit 1
 if [[ "$(head -n 1 "$launcher")" != "#!/bin/sh" ]]; then
   printf 'terminal-browser-postinstall: %s is not the expected sh launcher; not adjusted\n' "$launcher" >&2
   exit 1

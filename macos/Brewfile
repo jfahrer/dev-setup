@@ -3,7 +3,6 @@
 # bootstrap dependencies (mise, rcm). Portable development tools and coding
 # agents are managed by mise (dotfiles/config/mise/config.toml) instead.
 
-tap "cormacrelf/tap"
 tap "docker/tap"
 tap "jundot/omlx"
 
@@ -12,7 +11,6 @@ brew "bash-completion"
 brew "cmake"
 brew "colima"
 brew "coreutils"
-brew "cormacrelf/tap/dark-notify"
 brew "docker"
 brew "docker-buildx"
 brew "docker-compose"
@@ -48,7 +46,6 @@ cask "firefox"
 cask "font-dejavu-sans-mono-nerd-font"
 cask "font-fira-code-nerd-font"
 cask "font-jetbrains-mono"
-cask "ghostty"
 cask "google-chrome"
 cask "google-drive"
 cask "gpg-suite-no-mail"

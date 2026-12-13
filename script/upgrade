@@ -3,9 +3,6 @@
 # for approval. Changes are left uncommitted: test them, then commit and push
 # to distribute them (see README: Upgrading tools).
 #
-# Runs on the Mac, the only machine that loads every mise configuration file;
-# a lockfile updated elsewhere would drop the macOS-only Go runtime.
-#
 # Node and Ruby are pinned to exact versions in dotfiles/config/mise/config.toml
 # and only move when the pin is edited; this script then installs and records
 # the new version.
@@ -16,7 +13,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=lib/mise.sh
 source "$DEV_SETUP_ROOT/script/lib/mise.sh"
-require_os macos
 
 case "${1:-}" in
 "") ;;
@@ -41,10 +37,9 @@ git -C "$DEV_SETUP_ROOT" diff -U0 -- "$lock" |
   grep -E '^[-+](\[\[tools|version = )' | paste - - | sed 's/^/  /' || true
 cat <<'EOF2'
 
-The new versions are installed on this Mac. Next:
-  1. Try them (open a new shell; run script/verify and test/run).
-  2. Approve: git commit mise.lock and push.
-  3. Distribute: run script/update on the other machines and sandboxes.
-  Roll back: git checkout -- mise.lock (or revert the commit), then run
-  script/reconcile.
+The new versions are installed on this machine.
+  1. Open a new shell and run script/verify and test/run.
+  2. Review and commit dotfiles/config/mise/mise.lock, then push.
+  3. Run script/update on other machines and script/sandbox update on the Mac.
+To roll back, restore the previous lockfile and run script/reconcile.
 EOF2

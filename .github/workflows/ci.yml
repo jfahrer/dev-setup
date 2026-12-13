@@ -43,4 +43,4 @@ jobs:
       - name: Install the locked toolchain
         run: cd "$HOME" && mise install --locked
       - name: Run the test suites
-        run: test/run lint dotfiles shell scripts
+        run: test/run lint dotfiles shell scripts sandbox

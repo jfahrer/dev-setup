@@ -1,5 +1,0 @@
-# Global language runtimes for the Mac only. Node and Ruby are shared by
-# every machine (config.toml); sandboxes and other Linux machines get any
-# other runtime from each project's own mise configuration.
-[tools]
-go = "latest"

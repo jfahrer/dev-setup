@@ -53,12 +53,9 @@ usage() {
 
 command -v sbx >/dev/null 2>&1 || die "sbx is not installed (macos/Brewfile: docker/tap/sbx)."
 
-sandbox_exists() {
-  sbx ls --json | jq -e --arg name "$1" 'any(.[]; .name == $name)' >/dev/null
-}
-
-sandbox_running() {
-  sbx ls --json | jq -e --arg name "$1" 'any(.[]; .name == $name and .status == "running")' >/dev/null
+# Pass one snapshot per command, refreshing it after a create or removal.
+sandbox_status() {
+  jq -er --arg name "$1" '.[] | select(.name == $name) | .status' <<<"$2"
 }
 
 # The pinned Mac port of sandbox NAME's Rex server, if it has one.
@@ -72,7 +69,7 @@ pinned_port() {
 # and nothing on the Mac listens on; prints it.
 pin_port() {
   local name="$1" used port
-  used="$(sbx ls --json | jq -r '.[].ports[]?.host_port')"
+  used="$(jq -r '.[].ports[]?.host_port' <<<"$2")"
   for ((port = PIN_FIRST; port <= PIN_LAST; port++)); do
     grep -qx "$port" <<<"$used" && continue
     lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 && continue
@@ -102,7 +99,9 @@ in_sandbox() {
 }
 
 start_sandbox() {
-  if ! sandbox_running "$1"; then
+  local status
+  status="$(sandbox_status "$1" "$2")" || die "no sandbox named $1."
+  if [[ "$status" != running ]]; then
     progress "Starting sandbox $1"
     sbx run --detach --name "$1" >/dev/null
   fi
@@ -110,48 +109,18 @@ start_sandbox() {
 
 # Ask before ending the programs in sandbox NAME, unless --yes was given.
 confirm() {
-  [[ "$yes" == true ]] && return
   [[ -t 0 ]] || die "$1 (pass --yes to go ahead without asking)"
   local answer
   read -r -p "$1 Continue? [y/N] " answer
   [[ "$answer" == [yY]* ]] || die "cancelled."
 }
 
-cmd_create() {
-  local name="${1:-}"
-  [[ -n "$name" ]] || usage
-  shift
-  local args=()
-  while (($# > 0)); do
-    case "$1" in
-    --ref)
-      args+=(--kit-arg "ref=${2:?--ref needs a branch}")
-      shift 2
-      ;;
-    --repo)
-      args+=(--kit-arg "repo=${2:?--repo needs a URL}")
-      shift 2
-      ;;
-    *)
-      args+=("$1")
-      shift
-      ;;
-    esac
-  done
-  ! sandbox_exists "$name" || die "sandbox $name already exists."
-
-  progress "Creating sandbox $name (provisioning takes a few minutes)"
-  sbx create --name "$name" "${args[@]}" "$DEV_SETUP_ROOT/sandbox"
-  cmd_connect "$name"
-}
-
 # cmd_connect NAME [PORT]: PORT is the Mac port to keep, when it is free.
 cmd_connect() {
-  local name="${1:-}" port
+  local name="${1:-}" port inventory
   [[ -n "$name" ]] || usage
-  sandbox_exists "$name" || die "no sandbox named $name."
-
-  start_sandbox "$name"
+  inventory="$(sbx ls --json)"
+  start_sandbox "$name" "$inventory"
 
   sbx port ls "$name" --json | jq -e --argjson port "$REX_PORT" 'any(.[]; .sandbox_port == $port)' >/dev/null ||
     die "sandbox $name publishes no port for Rex ($REX_PORT); was it created from this kit?"
@@ -159,23 +128,23 @@ cmd_connect() {
   if [[ -z "$port" && -n "${2:-}" ]] && ! lsof -nP -iTCP:"$2" -sTCP:LISTEN >/dev/null 2>&1; then
     port="$(publish_port "$name" "$2")"
   fi
-  [[ -n "$port" ]] || port="$(pin_port "$name")"
+  [[ -n "$port" ]] || port="$(pin_port "$name" "$inventory")"
 
   info "Sandbox $name's Rex server: http://127.0.0.1:$port"
   info "In the Rex app, add it once (Add Remote Host...); the port stays the same across restarts."
 }
 
 cmd_update() {
-  local names=("$@") name failed=()
+  local names=("$@") name failed=() inventory
+  inventory="$(sbx ls --json)"
   if ((${#names[@]} == 0)); then
-    mapfile -t names < <(sbx ls --json | jq -r '.[] | select(.status == "running") | .name')
+    mapfile -t names < <(jq -r '.[] | select(.status == "running") | .name' <<<"$inventory")
     while read -r name; do
       info "Skipping $name, which is stopped; update it with: script/sandbox update $name"
-    done < <(sbx ls --json | jq -r '.[] | select(.status != "running") | .name')
+    done < <(jq -r '.[] | select(.status != "running") | .name' <<<"$inventory")
   fi
   for name in "${names[@]}"; do
-    sandbox_exists "$name" || die "no sandbox named $name."
-    start_sandbox "$name"
+    start_sandbox "$name" "$inventory"
     if ! sbx exec "$name" test -x /home/agent/.dev-setup/script/update; then
       info "Skipping $name, which has no dev-setup checkout"
       continue
@@ -186,58 +155,58 @@ cmd_update() {
   ((${#failed[@]} == 0)) || die "update failed in: ${failed[*]}"
 }
 
-cmd_recreate() {
-  local name="${1:-}" yes=false ref="" repo="" args=() volumes port
-  [[ -n "$name" ]] || usage
-  shift
+cmd_create() {
+  local action="$1" name="${2:-}" yes=false ref="" repo="" port="" args=() inventory volumes
+  [[ -n "$name" && "$name" != -* ]] || usage
+  shift 2
   while (($# > 0)); do
     case "$1" in
     -y | --yes)
-      yes=true
-      shift
-      ;;
-    --ref)
-      ref="${2:?--ref needs a branch}"
-      shift 2
-      ;;
-    --repo)
-      repo="${2:?--repo needs a URL}"
-      shift 2
-      ;;
-    *)
-      args+=("$1")
-      shift
-      ;;
+      [[ "$action" == recreate ]] || usage
+      yes=true ;;
+    --ref) ref="${2:?--ref needs a branch}"; shift ;;
+    --repo) repo="${2:?--repo needs a URL}"; shift ;;
+    *) args+=("$1") ;;
     esac
+    shift
   done
-  sandbox_exists "$name" || die "no sandbox named $name."
-  volumes="$(sandbox_volumes "$name")"
-  [[ -n "$volumes" ]] ||
-    die "sandbox $name has no kit volumes (it was created before sandbox/kit.yaml declared them), so recreating it would lose its workspace and agent history. See README: Recreating a sandbox."
 
-  start_sandbox "$name"
-  # The dev-setup checkout is rebuilt from GitHub, so work in it would be lost.
-  in_sandbox "$name" 'cd ~/.dev-setup && test -z "$(git status --porcelain)" && test -z "$(git log --oneline @{upstream}.. 2>/dev/null)"' ||
-    die "The dev-setup checkout in $name has uncommitted or unpushed changes; push or discard them first."
-  [[ -n "$ref" ]] || ref="$(in_sandbox "$name" 'git -C ~/.dev-setup symbolic-ref --short HEAD')"
-  [[ -n "$repo" ]] || repo="$(in_sandbox "$name" 'git -C ~/.dev-setup remote get-url origin')"
-  port="$(pinned_port "$name")"
+  inventory="$(sbx ls --json)"
+  if [[ "$action" == recreate ]]; then
+    volumes="$(sandbox_volumes "$name")"
+    [[ -n "$volumes" ]] || die "sandbox $name has no retained kit volumes. Refusing to recreate it."
+    start_sandbox "$name" "$inventory"
 
-  info "Recreating $name from $repo ($ref). These volumes are kept:"
-  printf '%s\n' "$volumes" | sed 's/^/  /'
-  info "Everything else in the sandbox is rebuilt; anything outside the volumes is lost."
-  confirm "Every program in $name ends, agents included."
+    # Check command status separately from output. A missing upstream or a
+    # failed Git command must stop recreation before anything is removed.
+    in_sandbox "$name" 'cd ~/.dev-setup &&
+      changes=$(git status --porcelain) && test -z "$changes" &&
+      git merge-base --is-ancestor HEAD "@{upstream}"' ||
+      die "Cannot verify that $name has a clean dev-setup checkout with all commits pushed."
+    [[ -n "$ref" ]] || ref="$(in_sandbox "$name" 'git -C ~/.dev-setup symbolic-ref --short HEAD')"
+    [[ -n "$repo" ]] || repo="$(in_sandbox "$name" 'git -C ~/.dev-setup remote get-url origin')"
+    port="$(pinned_port "$name")"
 
-  progress "Removing sandbox $name (its volumes stay)"
-  sbx stop "$name" >/dev/null
-  sbx rm --force "$name" >/dev/null
+    info "Recreating $name from $repo ($ref). These volumes are kept:"
+    printf '%s\n' "$volumes" | sed 's/^/  /'
+    info "Anything outside the volumes is lost."
+    if [[ "$yes" != true ]]; then confirm "Every program in $name ends, agents included."; fi
+    # Keep the volumes even if creation fails. Never use cmd_rm here.
+    sbx stop "$name" >/dev/null
+    sbx rm --force "$name" >/dev/null
+  elif sandbox_status "$name" "$inventory" >/dev/null; then
+    die "sandbox $name already exists."
+  fi
+
+  [[ -z "$ref" ]] || args+=(--kit-arg "ref=$ref")
+  [[ -z "$repo" ]] || args+=(--kit-arg "repo=$repo")
   progress "Creating sandbox $name (provisioning takes a few minutes)"
-  sbx create --name "$name" --kit-arg "ref=$ref" --kit-arg "repo=$repo" "${args[@]}" "$DEV_SETUP_ROOT/sandbox"
+  sbx create --name "$name" "${args[@]}" "$DEV_SETUP_ROOT/sandbox"
   cmd_connect "$name" "$port"
 }
 
 cmd_rm() {
-  local name="" keep=false volumes
+  local name="" keep=false volumes inventory
   while (($# > 0)); do
     case "$1" in
     --keep-volumes) keep=true ;;
@@ -245,9 +214,10 @@ cmd_rm() {
     esac
     shift
   done
-  [[ -n "$name" ]] || usage
+  [[ -n "$name" && "$name" != -* ]] || usage
   sbx rm "$name"
-  if sandbox_exists "$name"; then
+  inventory="$(sbx ls --json)"
+  if sandbox_status "$name" "$inventory" >/dev/null; then
     exit 1
   fi
   info "Remove its host in the Rex app by hand."
@@ -264,7 +234,8 @@ cmd_rm() {
 }
 
 case "${1:-}" in
-create | connect | update | recreate | rm)
+create | recreate) cmd_create "$@" ;;
+connect | update | rm)
   cmd="$1"
   shift
   "cmd_$cmd" "$@"

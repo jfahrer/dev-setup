@@ -9,8 +9,7 @@
 # - Leaf's Rex plugin (command palette actions), written outside this
 #   repository and loaded by dotfiles/config/rex/init.lua;
 # - terminal-browser's agent skill (Leaf's browser), linked into the agents'
-#   skill directories, and its launcher's sandbox adjustments for an install
-#   mise made before they existed.
+#   skill directories.
 #
 # The files they write (~/.claude/settings.json, ~/.codex/hooks.json, skills in
 # ~/.claude/skills, ~/.codex/skills and ~/.agents/skills; terminal-browser also
@@ -66,23 +65,12 @@ agents_terminal_browser_current() {
     [[ "$(readlink "$HOME/.claude/skills/terminal-browser" 2>/dev/null)" == "$1/skills/default/terminal-browser" ]]
 }
 
-# mise adjusts terminal-browser's launcher for sandboxes when it installs it
-# (script/lib/terminal-browser-postinstall); an install from before that has
-# the plain launcher.
-agents_terminal_browser_adjusted() {
-  grep -qF 'dev-setup: sandbox adjustments' "$1/bin/terminal-browser" 2>/dev/null
-}
-
 agents_terminal_browser_apply() {
   local root
   root="$(agents_terminal_browser_root)" || {
     warn "terminal-browser is not installed (mise); skipping its agent skill."
     return 0
   }
-  if ! agents_terminal_browser_adjusted "$root"; then
-    MISE_TOOL_INSTALL_PATH="$root" "$DEV_SETUP_ROOT/script/lib/terminal-browser-postinstall" ||
-      warn "could not adjust terminal-browser's launcher for sandboxes."
-  fi
   if agents_terminal_browser_current "$root"; then
     info "terminal-browser's agent skill is current"
     return 0
@@ -131,7 +119,7 @@ agents_leaf_rex_current() {
 agents_in_sync() {
   local leaf root ok=0
   if root="$(agents_terminal_browser_root)"; then
-    if ! agents_terminal_browser_adjusted "$root"; then
+    if ! MISE_TOOL_INSTALL_PATH="$root" "$DEV_SETUP_ROOT/sandbox/terminal-browser-postinstall" --check; then
       info "  terminal-browser's launcher lacks the sandbox adjustments" >&2
       ok=1
     fi

@@ -17,7 +17,6 @@ command -v docker >/dev/null 2>&1 || {
 }
 
 printf '# %s on %s\n' "$image" "$(docker info --format '{{.Architecture}}' 2>/dev/null)"
-# COPYFILE_DISABLE keeps macOS tar from adding AppleDouble (._*) files.
-(cd "$root" && git ls-files -co --exclude-standard -z | xargs -0 env COPYFILE_DISABLE=1 tar -cf -) |
+"$root/test/snapshot" |
   docker run --rm -i ${GITHUB_TOKEN:+-e GITHUB_TOKEN} "$image" \
     bash -c 'mkdir /src && tar -xf - -C /src && exec bash /src/test/linux-container'

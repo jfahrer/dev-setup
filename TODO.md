@@ -23,9 +23,9 @@
         still got no report) and a hook that signs reports with the shell's
         token (complex).
 - [ ] rex: ask Superlogical for Remote Control per host (sandboxes must not
-      drive the Mac app), `session.select` across hosts (Cmd-j can't switch
-      to a sandbox session), `rex.ui` prompts in the Mac app, and showing
-      hosts added from the command line in the app
+      drive the Mac app), `session.select` across hosts (Cmd-j currently
+      moves tabs into a new session with a new ID), `rex.ui` prompts in the
+      Mac app, and showing hosts added from the command line in the app
 - [ ] leaf: Codex plan hook: Codex 0.177 calls Stop hooks with
       `last_assistant_message: null` in plan mode, so `leaf hook codex`
       never sees the `<proposed_plan>` (Leaf 0.21.2 too). Report to Leaf;
@@ -37,7 +37,7 @@
       releases (~/.codex/packages) past mise.lock. Turn it off like in
       sandboxes (/etc/codex/config.toml) unless the Codex app needs it.
 - [ ] browser: after a terminal-browser upgrade, check whether
-      script/lib/terminal-browser-postinstall is still needed (a dangling
+      sandbox/terminal-browser-postinstall is still needed (a dangling
       WAYLAND_DISPLAY still blocks headless mode; agent-browser still treats
       HTTP(S)_PROXY as a launch option) and drop what isn't. Not reported
       upstream.
@@ -46,7 +46,7 @@
 
 ## Automation worth adding later
 
-- [ ] Weekly upgrade proposal: a scheduled macOS CI job that runs
+- [ ] Weekly upgrade proposal: a scheduled CI job that runs
       `script/upgrade`, then `test/run`, and opens a pull request with
       `mise.lock`, so approving an upgrade is a review.
 - [ ] Project sandboxes: a kit argument (`project=URL`) that clones the

@@ -2,13 +2,13 @@
 #
 # Versions stay loose here; the exact approved versions live in mise.lock next
 # to this file (written through the rcm symlink into the repository). Approve
-# new versions with script/upgrade on the Mac and commit the lockfile diff;
+# new versions with script/upgrade and commit the lockfile diff;
 # every machine then installs exactly those versions with script/reconcile.
 #
 # Node and Ruby are global on every machine at the exact versions pinned
 # below; script/upgrade keeps them there until the pin itself is changed.
-# Projects override them with mise.toml or .ruby-version/.node-version. Go is
-# a Mac-only global (conf.d/runtimes.toml in dotfiles/tag-macos).
+# Projects override them with mise.toml or .ruby-version/.node-version.
+# Declare Go in the mise.toml of projects that use it.
 #
 # Tools must not depend on a mise runtime, so binary backends are preferred
 # (codex, for example, defaults to the npm backend in mise's registry).
@@ -32,7 +32,7 @@ opencode = "latest"
 # Leaf's browser. The repository also tags pixel-v* and electron-v* releases,
 # so only plain v* tags count as versions. The postinstall step adjusts its
 # launcher for Docker sandboxes.
-"github:zenbu-labs/terminal-browser" = { version = "latest", version_prefix = "v", postinstall = '"${DEV_SETUP_DIR:-$HOME/.dev-setup}/script/lib/terminal-browser-postinstall"' }
+"github:zenbu-labs/terminal-browser" = { version = "latest", version_prefix = "v", postinstall = '"${DEV_SETUP_DIR:-$HOME/.dev-setup}/sandbox/terminal-browser-postinstall"' }
 
 # Language runtimes, pinned
 node = "26.5.0"

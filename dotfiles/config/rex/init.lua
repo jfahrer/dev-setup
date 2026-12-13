@@ -1,4 +1,4 @@
--- Bindings migrated from the former tmux config (prefix ctrl+space) and Ghostty.
+-- Rex bindings use ctrl+space as the prefix.
 -- Keys and actions live here; the helpers behind them are in lib/.
 local tabs = require("lib.tabs")
 local panes = require("lib.panes")

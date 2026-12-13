@@ -16,10 +16,7 @@ for script in bootstrap packages; do
   assert_contains "$other/$script explains why" "$(last_output)" "supports $other only"
 done
 if [[ "$other" == macos ]]; then
-  for script in theme-sync verify; do
-    assert_status "macos/$script refuses to run here" 1 "$ROOT/macos/$script"
-  done
-  assert_status "script/upgrade refuses to run outside macOS" 1 "$ROOT/script/upgrade"
+  assert_status "macos/verify refuses to run here" 1 "$ROOT/macos/verify"
 fi
 assert_status "reconcile rejects unknown steps" 1 "$ROOT/script/reconcile" no-such-step
 
@@ -49,7 +46,7 @@ echo "# script/update"
 # Snapshot the working tree (including uncommitted changes) as a repository.
 origin="$TEST_TMP/origin"
 mkdir -p "$origin"
-(cd "$ROOT" && git ls-files -co --exclude-standard -z | xargs -0 env COPYFILE_DISABLE=1 tar -cf -) | tar -xf - -C "$origin"
+"$ROOT/test/snapshot" | tar -xf - -C "$origin" || exit 1
 git -C "$origin" init -q -b main
 git -C "$origin" add -A
 git -C "$origin" -c user.name=t -c user.email=t@example.com commit -qm snapshot

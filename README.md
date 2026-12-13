@@ -1,8 +1,8 @@
 # dev-setup
 
-The single source of truth for my personal development environment on macOS,
-Debian/Ubuntu and Docker sandboxes: dotfiles, the shared mise toolchain,
-macOS and Linux provisioning, and the sandbox kit.
+My development environment for macOS, Debian, Ubuntu and Docker sandboxes.
+
+[Keyboard shortcuts](SHORTCUTS.md) · [Worktrees and agents](#tasks-worktrees-agents-and-reviews) · [Open issues](TODO.md)
 
 It consolidates two earlier repositories, whose complete histories are
 preserved here: [jfahrer/dotfiles](https://github.com/jfahrer/dotfiles) (now
@@ -18,9 +18,9 @@ describes what it does.
 | Command | Purpose |
 | --- | --- |
 | `script/bootstrap` | Initial provisioning of a new Mac or Debian/Ubuntu machine, including machine-level settings |
-| `script/reconcile [STEP...]` | Apply this checkout: missing packages, dotfile links, mise tools, agent integrations, theme-sync agent, sbx settings |
+| `script/reconcile [STEP...]` | Apply missing packages, dotfile links, mise tools, agent integrations and sbx settings |
 | `script/update` | Pull approved changes (fast-forward only), then reconcile. On Linux, also upgrade mise and Rex |
-| `script/upgrade` | Propose newer mise tool versions in `mise.lock` (Mac only; nothing is committed) |
+| `script/upgrade` | Propose newer mise tool versions in `mise.lock` without committing |
 | `script/verify` | Read-only check of the development environment |
 | `macos/verify` | Read-only check of the Mac's security settings (uses sudo) |
 | `script/sandbox` | Create, connect, update, recreate and remove Docker sandboxes (Mac only) |
@@ -33,22 +33,6 @@ updates never reapply them. Reconcile never restarts Rex sessions or agents.
 All lifecycle scripts reset `PATH` to system and package-manager locations
 and run mise from the home directory, so project binstubs (`./bin`), `~/bin`
 and a project's `mise.toml` never affect provisioning.
-
-## Layout
-
-```
-dev-setup/
-├── install              # Public entry point: clone to ~/.dev-setup, run script/bootstrap
-├── dotfiles/            # rcm-managed dotfiles, linked into the home directory
-│   ├── bin/             # ~/bin: git wt, ...
-│   ├── tag-macos/       # Linked only on macOS (theme scripts, Ghostty, global Go)
-│   └── tag-sandbox/     # Linked only in Docker sandboxes (mise trust for ~/workspace)
-├── macos/               # Mac provisioning: bootstrap, Brewfile, security, defaults, theme-sync, sbx-settings
-├── linux/               # Debian/Ubuntu provisioning: bootstrap, packages.txt
-├── sandbox/             # Docker sandbox kit (sbx): kit.yaml, bootstrap, startup, codex.toml
-├── script/              # Shared lifecycle commands (see above)
-└── test/                # Automated checks
-```
 
 ## Install on a new Mac
 
@@ -127,24 +111,22 @@ repositories under `~/workspace`.
 | mise tools (`mise.lock`), apt packages | `script/sandbox update` | Keep running on their old version until restarted |
 | A new mise or Rex release | `script/sandbox update` | The Rex server keeps its old version until the sandbox restarts; update and verify warn |
 | `sandbox/startup` | `script/sandbox update`, then a restart | Startup runs again at the next start |
-| `sandbox/kit.yaml`, `kit.dockerfile`, the sbx base image | `script/sandbox recreate` | End; Rex restores the sessions and Claude Code its conversation |
+| `sandbox/kit.yaml`, `kit.dockerfile`, the sbx base image | `script/sandbox recreate` | All processes end. Rex restores saved sessions |
 
 `script/sandbox update` runs `script/update` in each sandbox: a fast-forward
 of its checkout from GitHub (push first) and `script/reconcile`. It refuses
 to run over uncommitted changes and never restarts anything.
 
-**Restart** with `sbx stop NAME && script/sandbox connect NAME`, when no agent
-is in the middle of work: every program ends, and Rex restores the sessions
-with fresh shells. Claude Code, Codex, opencode and Neovim come back by
-themselves (dotfiles/config/rex/init.lua); in a sandbox, Codex and opencode
-with the latest chat in their directory.
+**Restart** when no agent is working. Run `sbx stop NAME` followed by
+`script/sandbox connect NAME`. Every process ends. Rex restores saved
+sessions in fresh shells. See [resuming work](#resuming-work).
 
-**Recreate** removes the sandbox and creates it again from the current kit.
-It refuses when the sandbox's dev-setup checkout has uncommitted or unpushed
-changes, and keeps that checkout's branch and the Rex port. Files outside the
-volumes are lost (copy them out with `sbx cp NAME:/home/agent/PATH .`). A
-changed volume size in `kit.yaml` makes sbx refuse until the old volume is
-removed (`sbx volume rm`).
+**Recreate** replaces the sandbox under the same name and keeps its volumes,
+even if the new build fails. It checks for retained volumes, a clean dev-setup
+checkout and an upstream containing the local commits. It reuses the branch,
+repository and Rex port when available. **Files outside the volumes are lost.**
+Copy them first with `sbx cp NAME:/home/agent/PATH .`. If the kit changes a
+volume's size or path, restore the compatible kit settings before retrying.
 
 ### Rex
 
@@ -187,7 +169,7 @@ overrides: `clipboard.textCopy` lets sbx's `wl-copy`/`xclip` shims in a
 sandbox write the Mac clipboard, so yanking in Neovim copies there as it does
 on the Mac.
 
-## Tasks: worktrees, agents and reviews
+## Tasks, worktrees, agents and reviews
 
 One persistent sandbox per project (or the Mac), one Git worktree per task,
 one Rex session per worktree. Use `workspace` to set up a session or
@@ -253,16 +235,22 @@ server in the same machine. Agents drive it through its `terminal-browser`
 skill. In a sandbox it runs headless and only reaches the hosts its network
 policy allows; any other host shows sbx's "Approval required" page.
 
-**Resume.** Agents keep running when the Rex app disconnects. After a
-restart, Claude Code resumes by itself; run `codex resume --last` in the
-worktree for Codex.
-
 **Finish.** Merge or push as usual, then `git worktree remove
 ~/workspace/app.worktrees/fix-x`, `git branch -d fix-x` and `rex kill
 app/fix-x`.
 
 Worktrees in one sandbox are for organization only: every agent there can
 read and change all of them.
+
+### Resuming work
+
+Disconnecting the Rex app leaves processes running. After a restart Rex
+uses its [resume rules](dotfiles/config/rex/init.lua) to reopen Claude Code,
+Codex, opencode and Neovim. In a sandbox, plain `codex` and `opencode`
+commands can reopen the latest chat for their directory or project.
+Two panes may resume the same chat. Check the conversation before continuing.
+Use `codex resume --last` or `opencode --continue` if needed.
+[TODO.md](TODO.md) tracks sandbox restart testing.
 
 ### Agent integrations
 
@@ -283,8 +271,7 @@ on the machine where you make them. Run `script/reconcile` after adding
 files, packages or tools, then commit and push. Other machines pick the
 change up with `script/update`.
 
-**Upgrading tools** happens on the Mac, which loads every mise configuration
-file:
+### Upgrading tools on macOS or Linux
 
 1. `script/upgrade` resolves newer versions within the specifiers in the mise
    configuration, installs them, and records them in `mise.lock` with
@@ -296,7 +283,7 @@ file:
 4. Distribute: `script/update` on other machines, `script/sandbox update` for
    sandboxes. Running agents keep their version until restarted.
 
-**Rolling back**: revert the commit and run `script/reconcile`.
+To roll back, revert the commit and run `script/reconcile`.
 
 Not version-locked: Homebrew packages (`brew upgrade` deliberately), Debian
 packages, and mise and Rex on Linux, whose apt repositories serve only their
@@ -330,12 +317,15 @@ system directories, in that order. Agents, editors and other processes that
 never run the mise hook find mise tools through the shims. Nothing is
 installed during shell startup.
 
+**Appearance.** On macOS, `tt` toggles the system appearance. Rex follows
+it on Auto. Neovim uses its background setting to select Tokyo Night Day or
+Night. Configure Codex and opencode independently.
+
 ## Package management
 
 | Source | Responsible for | Defined in |
 | --- | --- | --- |
 | mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, Claude Code, Codex, opencode, Leaf, terminal-browser; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
-| mise (Mac only) | Global Go | `dotfiles/tag-macos/config/mise/conf.d/runtimes.toml` |
 | Homebrew | macOS applications and utilities, the shell foundation, Docker/sbx/Rex on the host, mise and rcm | `macos/Brewfile` |
 | apt | Linux foundation: Bash, Git, certificates, libraries, build dependencies | `linux/packages.txt` |
 | Vendor apt repositories | mise and the Rex server on Linux | `linux/bootstrap` |
@@ -345,11 +335,12 @@ Shared tools must run without a mise runtime, so binary backends are used
 self-updaters are off; their versions change only through the lockfile.
 Projects declare their own runtimes in `mise.toml`, `.ruby-version` or
 `.node-version`, which take precedence over the global ones.
+Go is project-specific. Run `mise use go@VERSION` in a project that needs it.
 
 ## Tests
 
 ```sh
-test/run              # lint, dotfiles, shell, scripts (a few seconds)
+test/run              # lint, dotfiles, shell, scripts and mock sandbox tests
 test/run workspace    # real layouts on a temporary Rex server (needs rex)
 test/run linux        # full bootstrap in a clean ubuntu:24.04 container (needs Docker)
 ```
@@ -359,39 +350,11 @@ installs (`DEV_SETUP_TEST_MISE_DATA_DIR` to change that). They never run
 interactive or privileged macOS provisioning. CI runs the Linux container
 test on x64 and arm64, and the default suites on macOS.
 
-## Known limitations and manual steps
+## Manual steps
 
-Open issues and their workarounds are in [TODO.md](TODO.md).
+Follow the [Mac checklist](macos/MANUAL.md) after bootstrap. Set up the
+[GitHub and OpenAI credentials](#credentials-and-network) once per Mac.
+For each sandbox, approve its credentials, sign in to Claude Code with
+`/login`, add its Rex host in the app and trust Codex's hooks with `/hooks`.
 
-**Manual steps:** after a Mac bootstrap, [macos/MANUAL.md](macos/MANUAL.md).
-Once per Mac, `sbx secret set` for GitHub and OpenAI. Once per sandbox:
-approve its credentials, sign Claude Code in (`/login`), add its Rex host in
-the Rex app, and trust Codex's hooks (`/hooks`).
-
-**Limitations:**
-
-- The browser in sandboxes needs workarounds. sbx announces a Wayland
-  display that doesn't exist, which keeps terminal-browser from starting
-  headless, and its proxy variables make `terminal-browser action` launch a
-  browser of its own; mise's postinstall adjusts terminal-browser's launcher
-  for both (`script/lib/terminal-browser-postinstall`), leaving the
-  variables to everything else (Neovim reaches the Mac clipboard through
-  them). `sandbox/startup` adds the sbx proxy's CA to `~/.pki/nssdb`, which
-  Chromium trusts, and gives `/dev/shm` half the memory instead of Docker's
-  64 MB, which the browser's frames outgrow.
-- Rex app: Remote Control applies to every host, so it stays off while
-  sandboxes are connected. The app can't select a sandbox session by ID, so
-  `Cmd-j` reaches an existing one by moving its tabs into a new session, which
-  gets a new ID (and may move in the sidebar).
-- Codex doesn't resume after a restart and its plan hook doesn't fire;
-  opencode and Neovim don't resume either.
-- Sandboxes reach GitHub with the Mac's full `gh` token, injected by the sbx
-  proxy; the sandbox never sees it, but it isn't limited to some repositories.
-- Changes to `sandbox/kit.yaml` need `script/sandbox recreate`, and sandboxes
-  only see pushed commits.
-- Clean macOS provisioning isn't tested automatically; `macos/bootstrap`
-  only runs by hand.
-
-## Cheat sheets
-
-Key bindings are documented in [dotfiles/README.md](dotfiles/README.md).
+See [TODO.md](TODO.md) for known issues and workarounds.

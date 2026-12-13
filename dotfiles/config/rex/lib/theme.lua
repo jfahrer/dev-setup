@@ -1,6 +1,4 @@
--- Theme toggle, same as ~/bin/tt: ~/bin/theme switches macOS between light and dark,
--- and updates nvim, opencode and codex (the dark-notify login agent does the same
--- when macOS switches any other way). Rex follows macOS with its color scheme on Auto,
+-- Like ~/bin/tt, switch macOS between light and dark. Rex follows macOS on Auto,
 -- showing TokyoNight Day or Night. Run from a key press, this can set Rex's own
 -- settings without Remote Control.
 local M = {}

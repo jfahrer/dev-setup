@@ -29,6 +29,11 @@ done
 
 "$DEV_SETUP_ROOT/script/bootstrap"
 
+# Only the sbx proxy requires importing a CA into Chromium's NSS database.
+if ! command -v certutil >/dev/null; then
+  as_root apt-get install -y -qq --no-install-recommends libnss3-tools
+fi
+
 # Codex's system configuration (sandbox/codex.toml): no shared background
 # server, no self-updates. A link, so script/update carries later changes.
 codex_system_config=/etc/codex/config.toml

@@ -1,0 +1,108 @@
+#!/bin/bash
+# Exercise the Mac lifecycle script on any host without contacting real sbx.
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+# Resolve jq before switching HOME away from the mise configuration.
+jq_bin="$(mise which jq)" || exit 1
+export HOME="$TEST_TMP" PATH="${jq_bin%/*}:$PATH"
+log="$HOME/calls"
+mkdir -p "$HOME/lib"
+cp "$ROOT/script/sandbox" "$HOME/sandbox"
+# The copy sources this instead of the real platform checks and PATH reset.
+cat >"$HOME/lib/common.sh" <<'MOCK'
+set -euo pipefail
+DEV_SETUP_ROOT="$HOME"
+require_os() { :; }
+die() { echo "$*" >&2; exit 1; }
+info() { echo "$*"; }
+progress() { echo "$*"; }
+lsof() { return 1; }
+sbx() {
+  echo "$*" >>"$HOME/calls"
+  case "$1 $2" in
+    "ls --json") cat "$HOME/inventory" ;;
+    "volume ls") cat "$HOME/volumes" ;;
+    "port ls") echo "[{\"sandbox_port\":7297,\"host_port\":$(cat "$HOME/port")}]" ;;
+    "port publish") echo 47312 >"$HOME/port" ;;
+    "exec dev")
+      if [[ "$3" == bash ]]; then bash -c "$5"; fi ;;
+    "stop dev" | "run --detach") ;;
+    "rm --force") echo 51111 >"$HOME/port" ;;
+    "create --name")
+      [[ ! -e "$HOME/fail-create" ]] || return 1
+      echo '[{"name":"dev","status":"running"}]' >"$HOME/inventory" ;;
+    *) die "unexpected sbx command $*" ;;
+  esac
+}
+MOCK
+
+sandbox() {
+  : >"$log"
+  "$TEST_BASH" "$HOME/sandbox" "$@"
+}
+
+echo '[]' >"$HOME/inventory"
+echo 47312 >"$HOME/port"
+echo '[{"path":"/home/agent/workspace","size":"200g"},{"path":"/home/agent/.codex","size":"10g"}]' >"$HOME/volumes"
+assert_status "create from a different branch" 0 sandbox create dev --ref custom --memory 16g
+assert_contains "create forwards options" "$(cat "$log")" "create --name dev --memory 16g --kit-arg ref=custom"
+
+repo="$HOME/.dev-setup"
+git init -q -b main "$repo"
+git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm initial --allow-empty
+refuse() {
+  assert_status "refuse recreation $1" 1 sandbox recreate dev --yes
+  assert_eq "nothing stopped or removed" "" "$(grep -E '^(stop|rm|volume rm) ' "$log")"
+}
+refuse "without an upstream"
+git init --bare -q "$HOME/origin"
+git -C "$repo" remote add origin "$HOME/origin"
+git -C "$repo" push -qu origin main
+touch "$repo/untracked"
+refuse "with uncommitted changes"
+git -C "$repo" add untracked
+git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm local
+refuse "with unpushed work"
+git -C "$repo" push -q
+mv "$HOME/volumes" "$HOME/kept"
+echo '[]' >"$HOME/volumes"
+refuse "without retained volumes"
+mv "$HOME/kept" "$HOME/volumes"
+
+assert_status "recreate a clean checkout" 0 sandbox recreate dev --yes
+assert_contains "remove only the named sandbox" "$(cat "$log")" "rm --force dev"
+assert_contains "same name, branch and repository" "$(cat "$log")" "create --name dev --kit-arg ref=main --kit-arg repo=$HOME/origin"
+assert_contains "restore the pinned port" "$(cat "$log")" "port publish dev 127.0.0.1:47312:7297"
+assert_eq "only lists volumes" "volume ls --sandbox dev --json" "$(grep '^volume ' "$log")"
+touch "$HOME/fail-create"
+assert_status "propagate failed rebuild" 1 sandbox recreate dev --ref next --repo new --yes
+assert_contains "attempted replacement with overrides" "$(cat "$log")" "create --name dev --kit-arg ref=next --kit-arg repo=new"
+assert_eq "only lists volumes on failure" "volume ls --sandbox dev --json" "$(grep '^volume ' "$log")"
+
+echo '[{"name":"dev","status":"running"},{"name":"idle","status":"stopped"}]' >"$HOME/inventory"
+assert_status "bulk update" 0 sandbox update
+assert_eq "one inventory" 1 "$(grep -c '^ls --json' "$log")"
+assert_contains "update running sandbox" "$(cat "$log")" "exec dev /home/agent/.dev-setup/script/update"
+assert_not_contains "skip stopped sandbox" "$(cat "$log")" "idle"
+
+echo "# browser launcher"
+export MISE_TOOL_INSTALL_PATH="$HOME/browser"
+mkdir -p "$MISE_TOOL_INSTALL_PATH/bin" "$HOME/.config/mise/conf.d"
+launcher="$MISE_TOOL_INSTALL_PATH/bin/terminal-browser"
+printf '%s\n' '#!/bin/sh' 'echo "${WAYLAND_DISPLAY:-headless} ${HTTPS_PROXY:-direct}"' >"$launcher"
+chmod +x "$launcher"
+hook="$ROOT/sandbox/terminal-browser-postinstall"
+before="$(cksum "$launcher")"
+"$hook"
+assert_eq "ordinary machines keep the original launcher" "$before" "$(cksum "$launcher")"
+ln -s "$ROOT/dotfiles/tag-sandbox/config/mise/conf.d/sandbox.toml" "$HOME/.config/mise/conf.d/sandbox.toml"
+assert_status "read-only check rejects an unpatched sandbox" 1 "$hook" --check
+"$hook"
+"$hook"
+assert_status "sandbox passes verification" 0 "$hook" --check
+assert_eq "patch applied once" 1 "$(grep -c 'sandbox adjustments' "$launcher")"
+export WAYLAND_DISPLAY="$HOME/missing" HTTPS_PROXY=proxy
+assert_eq "browser stays proxied" "headless proxy" "$("$launcher" open)"
+assert_eq "action uses the local browser" "headless direct" "$("$launcher" action)"
+finish

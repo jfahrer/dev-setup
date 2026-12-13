@@ -36,9 +36,7 @@ mise_lockfile_linked() {
 
 # Resolve newer versions within each specifier, record them in mise.lock for
 # every supported platform, and install them (including an edited exact pin,
-# which `mise upgrade` does not install). The lockfile only contains tools
-# from the configuration files this machine loads, so upgrades are approved
-# on the Mac, which loads all of them.
+# which `mise upgrade` does not install). All platforms share the tool list.
 mise_upgrade() {
   mise_require
   mise_lockfile_linked || die "$HOME/.config/mise/mise.lock is not linked to $MISE_LOCKFILE (run script/reconcile)."
