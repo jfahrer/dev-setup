@@ -20,11 +20,11 @@ overwrite files they do not manage, or restart the Mac.
 | `script/bootstrap` | Initial provisioning of a new Mac or Debian/Ubuntu machine | Machine-level settings, packages, everything below |
 | `script/reconcile [STEP...]` | Apply the configuration in this checkout | Missing packages, Bash-it, dotfile links, mise tools, agent integrations, theme-sync agent |
 | `script/update` | Pull approved changes (fast-forward only), then reconcile | Checkout, then as reconcile |
-| `script/upgrade [tools] [bash-it]` | Propose newer tool versions (Mac only) | `mise.lock`, `versions/bash-it`, installed tools; nothing is committed |
+| `script/upgrade [tools] [bash-it] [vendor]` | Propose newer tool versions (Mac only) | `mise.lock`, `versions/`, installed tools; nothing is committed |
 | `script/verify` | Read-only check of the development environment | Nothing |
 | `macos/verify` | Read-only check of machine-level macOS settings (uses sudo) | Nothing |
 | `test/run` | Automated checks (see [Tests](#tests)) | Nothing outside temporary directories |
-| `script/sandbox` | Create, connect, update and remove Docker sandboxes (Mac only; see [Docker sandboxes](#docker-sandboxes)) | Sandboxes, Rex hosts |
+| `script/sandbox` | Create, connect, update, restart, recreate and remove Docker sandboxes (Mac only; see [Docker sandboxes](#docker-sandboxes)) | Sandboxes, their volumes, Rex hosts |
 
 Machine-level macOS settings (security, preferences, Dock, login shell,
 software updates) are applied only by `script/bootstrap`. Routine updates
@@ -45,7 +45,7 @@ dev-setup/
 │   ├── tag-linux/       # Linked only on Linux (empty for now)
 │   └── tag-sandbox/     # Linked only in Docker sandboxes (mise trust for ~/workspace)
 ├── bash-it/components   # Bash-it components to enable
-├── versions/bash-it     # Pinned Bash-it revision
+├── versions/            # Pinned Bash-it revision; approved mise and Rex releases for Linux
 ├── macos/               # macOS-only provisioning
 │   ├── bootstrap        # Initial provisioning of a Mac
 │   ├── Brewfile
@@ -61,14 +61,14 @@ dev-setup/
 │   ├── packages         # Install missing apt packages
 │   └── packages.txt
 ├── sandbox/             # Docker sandbox kit (sbx)
-│   ├── kit.yaml         # Capabilities: hooks, Rex port, credentials, network allowlist
+│   ├── kit.yaml         # Capabilities: hooks, volumes, Rex port, credentials, network allowlist
 │   ├── kit.dockerfile   # Base image (sbx's shell image, unchanged)
 │   ├── bootstrap        # Provisioning inside a new sandbox (install hook)
 │   ├── startup          # Starts the sandbox's Rex server (startup hook, every start)
 │   ├── codex.toml       # /etc/codex/config.toml: no shared Codex server, no self-updates
 │   └── opencode.json    # opencode override: oMLX through the sbx proxy
 ├── script/              # Shared lifecycle commands (see above)
-│   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh, agents.sh
+│   ├── lib/             # common.sh, dotfiles.sh, bash-it.sh, mise.sh, agents.sh, vendor.sh
 │   └── migrate-dotfiles # One-time move of symlinks from ~/.dotfiles
 ├── test/                # Automated checks
 └── .github/workflows/   # CI
@@ -127,9 +127,11 @@ cloned inside, under `~/workspace`.
 ```sh
 script/sandbox create dev     # in a terminal: sbx asks to approve credentials
 script/sandbox connect dev    # start it if stopped; refresh the Rex host
-script/sandbox update dev     # script/update inside the sandbox
+script/sandbox update [dev]   # script/update inside it (default: every running sandbox)
+script/sandbox restart dev    # stop and start; ends running programs
+script/sandbox recreate dev   # rebuild from the current kit, keeping its volumes
 sbx stop dev                  # stop; sessions are restored at the next start
-script/sandbox rm dev         # delete the sandbox and everything in it
+script/sandbox rm dev         # delete the sandbox, its volumes and Rex host
 ```
 
 `sbx ls`, `sbx exec -it dev bash -l` (a shell without Rex) and the other `sbx`
@@ -153,10 +155,66 @@ sbx publishes only on the Mac's loopback interface. `script/sandbox connect`
 pins that publication to a fixed port (47300-47399, kept across restarts)
 and registers it as the Rex host `sbx-NAME` for the `rex` command line.
 
+**Volumes.** The kit gives each sandbox four volumes, which sbx keeps when
+the sandbox is removed and attaches again to a new sandbox of the same name:
+`~/workspace` (repositories, worktrees, uncommitted work), `~/.claude` and
+`~/.codex` (conversations, agent settings, trusted hooks), and
+`~/.local/state/rex` (the Rex server's identity and saved sessions).
+`sbx volume ls --sandbox NAME` lists them. Everything else in a sandbox can
+be rebuilt from this repository. Keep repositories under `~/workspace`; a
+directory elsewhere in the home directory does not survive a recreation.
+
 **Stop and remove.** `sbx stop` ends every process in the sandbox; the files,
 installed tools and Rex sessions stay, and Rex restores the sessions (layout,
 directories, fresh shells) at the next start. `script/sandbox rm` deletes the
-sandbox, including uncommitted work in it, and its Rex host.
+sandbox, its volumes (sbx asks before each), including uncommitted work, and
+its Rex host. `--keep-volumes` keeps the volumes for a later sandbox of the
+same name.
+
+### Updating sandboxes
+
+Sandboxes are long-lived: changes reach them in place, and only changes to
+the kit itself need a new sandbox.
+
+| Change | Reaches a sandbox with | Running agents and sessions |
+| --- | --- | --- |
+| Dotfiles, Bash-it, Neovim, Rex and agent configuration | `script/sandbox update` | Keep running; new shells and programs see the change |
+| mise tools (`mise.lock`): agents, Leaf, CLI tools | `script/sandbox update` | Keep running on their old version; restart them to switch |
+| apt packages (`linux/packages.txt`) | `script/sandbox update` | Keep running |
+| mise or Rex for Linux (`versions/mise`, `versions/rex`) | `script/sandbox update` | The Rex server keeps running the old version; reconcile and verify warn until `script/sandbox restart` |
+| `sandbox/startup`, `sandbox/codex.toml` | `script/sandbox update`, then `script/sandbox restart` for `startup` | Startup runs again at the next start |
+| `sandbox/kit.yaml` (network policy, credentials, ports, volumes, hooks), `kit.dockerfile` or the sbx base image | `script/sandbox recreate` | End; Rex restores the sessions and Claude Code its conversation |
+
+`script/sandbox update` with no name updates every running sandbox and lists
+the stopped ones. It is `script/update` inside each: a fast-forward of the
+sandbox's own checkout from GitHub (so changes must be pushed first) and
+`script/reconcile`. It refuses to run over uncommitted changes to the
+checkout. It never restarts the Rex server, sessions or agents; when an
+update needs a restart, the output says so.
+
+**Restart** (`script/sandbox restart NAME`) is `sbx stop` and a start: every
+program in the sandbox ends, then the startup hook starts the Rex server
+again and Rex restores the sessions with fresh shells. Do it when no agent is
+in the middle of work. Claude Code resumes its conversation by itself; resume
+Codex with `codex resume --last`.
+
+**Recreate** (`script/sandbox recreate NAME`) removes the sandbox and creates
+it again from the current kit under the same name. It refuses when the
+sandbox's dev-setup checkout has uncommitted or unpushed changes, keeps the
+branch that checkout tracks, and keeps the Rex port, so the Rex app's host
+entry still works. The four volumes come back: repositories, worktrees and
+uncommitted work, agent conversations (`claude --continue`, `codex resume
+--last`) and Rex sessions. Everything else is provisioned again, as in
+`create`, which takes a few minutes. Lost are files outside the volumes, such
+as caches in `~/.cache` and language runtimes that mise built for projects
+(installed again on first use). Copy anything else out first with
+`sbx cp NAME:/home/agent/PATH .`. A changed volume size in `kit.yaml` makes
+sbx refuse to recreate until the old volume is removed (`sbx volume rm`).
+
+New and updated sandboxes converge: both run the same `script/reconcile`
+from the same commit, and `script/verify` checks each outcome against that
+commit, except the Linux mise and Rex releases (see [Package
+management](#package-management)).
 
 ### Rex
 
@@ -440,12 +498,16 @@ file:
 1. `script/upgrade` resolves newer versions of the mise tools within their
    specifiers (`latest`, or a major version such as `node = "26"`). It
    installs them and records them, with checksums for every platform, in
-   `mise.lock`. It also pins Bash-it's newest upstream revision. Run
-   `script/upgrade tools` or `script/upgrade bash-it` for only one of them.
+   `mise.lock`. It also pins Bash-it's newest upstream revision, and
+   approves the newest mise and Rex releases for Linux (`versions/mise`,
+   `versions/rex`). Run `script/upgrade tools`, `bash-it` or `vendor` for
+   only one of them.
 2. Test: open a new shell, run `script/verify` and `test/run`.
-3. Approve: commit `mise.lock` and `versions/bash-it` and push.
-4. Distribute: `script/update` on every other machine and sandbox installs
-   exactly the approved versions.
+3. Approve: commit `mise.lock` and `versions/` and push.
+4. Distribute: `script/update` on every other machine, and `script/sandbox
+   update` for the sandboxes, install exactly the approved versions. Running
+   agents keep their version until restarted; a new Rex server needs
+   `script/sandbox restart`.
 
 **Rolling back**: revert the commit (or `git checkout` the files before
 committing) and run `script/reconcile`. mise switches back to the previous
@@ -513,7 +575,7 @@ shell starts in about 170 ms, including inside large Git repositories.
 | mise (macOS only) | Global language runtimes: Go, Node, Ruby | `dotfiles/tag-macos/config/mise/conf.d/runtimes.toml` |
 | Homebrew | macOS applications, macOS utilities, foundational shell tools, Docker/Rex host components, bootstrap dependencies (mise, rcm) | `macos/Brewfile` |
 | apt | Linux foundation: Bash, Git, certificates, libraries, build dependencies | `linux/packages.txt` |
-| Vendor apt repositories | mise and the Rex server on Linux | `linux/bootstrap` |
+| Vendor apt repositories | mise and the Rex server on Linux | `linux/bootstrap`, approved releases in `versions/mise`, `versions/rex` |
 
 The shared mise configuration keeps versions loose (`latest`). The exact
 approved versions, with checksums for macOS arm64 and Linux x64/arm64, are
@@ -523,6 +585,13 @@ mise writes it straight into this repository.
 Language runtimes are global only on the Mac. Elsewhere, projects declare
 them in their own `mise.toml`, `.ruby-version`, or `.node-version`. Project
 versions always take precedence over the global ones.
+
+The mise and Rex apt repositories serve only their newest release, so an
+exact version can't be installed. `script/reconcile` upgrades an older
+installation once a newer release is approved in `versions/`. A machine
+provisioned after a new release gets that release, and `script/verify` warns
+until it is approved (`script/upgrade vendor`). The base image's other Debian
+packages are not version-locked either.
 
 Tools in the shared set must run without a mise runtime, so binary backends
 are used (`aqua:openai/codex` rather than mise's npm default). Claude Code's
