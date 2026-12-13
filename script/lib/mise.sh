@@ -14,6 +14,7 @@ mise_require() {
 mise_apply() {
   mise_require
   run_mise install --locked
+  rex_reload_config
 }
 
 mise_missing_tools() {
@@ -44,4 +45,13 @@ mise_upgrade() {
   run_mise upgrade
   run_mise lock --global --platform "$MISE_LOCK_PLATFORMS"
   run_mise install --locked
+  rex_reload_config
+}
+
+# dotfiles/config/rex/init.lua names the Codex binaries mise installed, so that
+# Rex trusts their reports for resuming after a restart: have a running Rex
+# server read it again. Never starts one.
+rex_reload_config() {
+  command -v rex >/dev/null 2>&1 || return 0
+  (cd "$HOME" && rex --autostart=false config reload >/dev/null 2>&1) || true
 }

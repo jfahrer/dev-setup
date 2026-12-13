@@ -7,15 +7,21 @@
       token limited to the repositories agents work on.
 - [ ] sandbox: Map oMLX to 127.0.0.1:8000 with host-port@1 once sbx supports
       it, and drop sandbox/opencode.json
-- [ ] rex: programs that don't come back after a Rex or sandbox restart
-      (Claude Code and Neovim do). Until fixed, restart them by hand.
-  - [ ] Codex: rarely reports how to resume it (OSC 7577); the Mac's one
-        report was rejected with `no_rule`. By hand: `codex resume --last`.
-        Codex 0.177 runs sessions in a shared background server by default,
-        whose hooks don't know the pane; sandboxes turn it off
-        (sandbox/codex.toml), but Rex still didn't resume Codex there.
-  - [ ] opencode: Rex has a built-in rule, but opencode doesn't report a
-        session to resume. By hand: `opencode --continue`.
+- [ ] rex: check that Codex and opencode come back after a sandbox restart
+      (tested on the Mac only, by their resume records).
+- [ ] rex: agents in a sandbox come back as their directory's latest chat,
+      not their pane's own (dotfiles/config/rex/init.lua). Upstream fixes:
+  - [ ] Rex: once a release trusts a reported path by the program's name,
+        as Rex's docs describe (1.0.1 doesn't), drop resume.trust.codex-mise
+        and rex_reload_config (script/lib/mise.sh).
+  - [ ] opencode: its Rust client (opencode-native) reports the pane's own
+        session; once it ships, use it and drop resume.trust.opencode-last.
+  - [ ] Codex: never reports with danger-full-access (sandbox/codex.toml),
+        on purpose: the agent could replace the program Rex restarts. Ask
+        OpenAI for an option to report anyway inside an outer sandbox.
+        Rejected for now: Codex permission profiles (a test profile in coco
+        still got no report) and a hook that signs reports with the shell's
+        token (complex).
 - [ ] rex: ask Superlogical for Remote Control per host (sandboxes must not
       drive the Mac app), `session.select` across hosts (Cmd-j can't switch
       to a sandbox session), `rex.ui` prompts in the Mac app, and showing

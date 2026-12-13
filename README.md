@@ -135,8 +135,9 @@ to run over uncommitted changes and never restarts anything.
 
 **Restart** with `sbx stop NAME && script/sandbox connect NAME`, when no agent
 is in the middle of work: every program ends, and Rex restores the sessions
-with fresh shells. Claude Code resumes by itself; resume Codex with `codex
-resume --last`.
+with fresh shells. Claude Code, Codex, opencode and Neovim come back by
+themselves (dotfiles/config/rex/init.lua); in a sandbox, Codex and opencode
+with the latest chat in their directory.
 
 **Recreate** removes the sandbox and creates it again from the current kit.
 It refuses when the sandbox's dev-setup checkout has uncommitted or unpushed

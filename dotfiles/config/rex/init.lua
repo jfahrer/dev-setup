@@ -212,6 +212,35 @@ for name, command in pairs({ nvim = { "nvim" }, ["nvim-arg"] = { "nvim", rex.mat
 	})
 end
 
+-- Codex after a Rex or sandbox restart. Once a chat is saved, Codex reports
+-- `<its real path> resume <uuid>`, but Rex 1.0.1 checks a reported path only
+-- against rules that name that path, not against the built-in `codex` rule. So
+-- name every Codex mise has installed; script/lib/mise.sh reloads this file after
+-- mise installs one. A report no rule trusts also stops the detection below.
+local mise_data = os.getenv("MISE_DATA_DIR")
+	or (os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")) .. "/mise"
+local codex_paths = {}
+local found = rex.exec({ "find", mise_data .. "/installs/aqua-openai-codex", "-mindepth", "1", "-maxdepth", "1", "-type", "d" })
+for dir in (found and found.stdout or ""):gmatch("[^\n]+") do
+	table.insert(codex_paths, dir .. "/bin/codex")
+end
+if #codex_paths > 0 then
+	rex.set("resume.trust.codex-mise", { command = { codex_paths, "resume", rex.match.uuid } })
+end
+
+-- Codex reports nothing before its first chat is saved, or when its own sandbox
+-- could write its executable, as with danger-full-access in sandboxes
+-- (sandbox/codex.toml). opencode 2.5 never reports. Rex then detects a plain
+-- `codex` or `opencode` in the foreground and resumes the latest chat in its
+-- directory (opencode: in its project). Two in one directory come back as the
+-- same chat; one started with flags doesn't come back.
+rex.set("resume.trust.codex-last", { command = { "codex" }, detect = true, run = { "codex", "resume", "--last" } })
+rex.set("resume.trust.opencode-last", {
+	command = { "opencode" },
+	detect = true,
+	run = { "opencode", "--continue" },
+})
+
 -- Leaf: its command palette actions (Leaf: Review Diff, Open Document…, Open
 -- Browser, ...). script/reconcile installs Leaf's own plugin outside this repository
 -- (script/lib/agents.sh), for the locked Leaf version. The actions run `leaf` from
