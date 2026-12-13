@@ -114,8 +114,10 @@ function M.pick_dir(ctx)
 	local items, home = dir_items(S, ctx)
 	local res, err = rex.ui.pick({ title = "Open session for directory", items = items })
 	if res == nil then
-		if err ~= nil then
-			fzf_picker(S, home) -- this app can't show the prompt
+		-- A cancelled pick returns nil, "cancelled"; other errors mean this app
+		-- can't show the prompt.
+		if err ~= nil and not tostring(err):find("cancel") then
+			fzf_picker(S, home)
 		end
 		return
 	end
