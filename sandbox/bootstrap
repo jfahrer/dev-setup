@@ -58,6 +58,14 @@ if [[ "$(readlink "$codex_system_config" 2>/dev/null)" != "$DEV_SETUP_ROOT/sandb
   fi
 fi
 
+# Codex signs in through the sbx proxy (sandbox/codex.toml); its auth file
+# only holds a placeholder. ~/.codex is a kit volume, so this survives
+# recreation.
+if [[ ! -e "$HOME/.codex/auth.json" ]]; then
+  mkdir -p "$HOME/.codex"
+  printf '%s\n' '{ "OPENAI_API_KEY": "proxy-managed" }' >"$HOME/.codex/auth.json"
+fi
+
 # Neovim plugins at the commits in lazy-lock.json. lazy.nvim installs in
 # rounds: first LazyVim, then the plugins LazyVim's spec adds. After each round
 # it rewrites the lock file (this repository's, dirtying the checkout) with

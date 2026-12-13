@@ -1,6 +1,14 @@
 # Codex system configuration for sandboxes: /etc/codex/config.toml links here
 # (sandbox/bootstrap). Codex reads it below the user's ~/.codex/config.toml,
-# which Codex and sandbox/startup edit, and never writes it.
+# which Codex edits, and never writes it.
+
+# The ChatGPT sign-in that sbx injects (`sbx secret set openai --oauth`, the
+# OpenAI credential in kit.yaml), as Docker's Codex kit sets it up: Codex
+# talks to the ChatGPT backend with a sentinel token that the sbx proxy
+# swaps for the real one, so the sandbox never sees it. ~/.codex/auth.json
+# holds only a placeholder (sandbox/bootstrap).
+forced_login_method = "api"
+model_provider = "sandboxd"
 
 # No sandbox of Codex's own: the sbx microVM already isolates the agent, and
 # Codex's workspace-write sandbox makes a Git worktree's repository (the main
@@ -16,3 +24,9 @@ daemon_auto_start = false
 # Don't download newer server releases into ~/.codex/packages: Codex's version
 # comes from mise.lock.
 daemon_updates = false
+
+[model_providers.sandboxd]
+name = "Sandbox Proxy"
+base_url = "https://chatgpt.com/backend-api/codex"
+experimental_bearer_token = "oai-oat01-proxy-managed"
+requires_openai_auth = false
