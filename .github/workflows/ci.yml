@@ -36,8 +36,10 @@ jobs:
       MISE_GLOBAL_CONFIG_FILE: ${{ github.workspace }}/dotfiles/config/mise/config.toml
     steps:
       - uses: actions/checkout@v4
-      - name: Install bootstrap dependencies from the Brewfile
-        run: brew install bash mise rcm
+      - name: Install the Brewfile's shell foundation
+        # bash-completion and Homebrew's git provide git's completion, which
+        # the shell suite expects for the g function.
+        run: brew install bash bash-completion git mise rcm
       - name: Install the locked toolchain
         run: cd "$HOME" && mise install --locked
       - name: Run the test suites
