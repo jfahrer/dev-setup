@@ -41,7 +41,7 @@ a project's `mise.toml` therefore never affect provisioning.
 dev-setup/
 ├── install              # Public entry point: clone to ~/.dev-setup, run script/bootstrap
 ├── dotfiles/            # rcm-managed dotfiles (DOTFILES_DIRS in dotfiles/rcrc)
-│   ├── bin/             # ~/bin: git wt, leaf-global, ...
+│   ├── bin/             # ~/bin: git wt, ...
 │   ├── tag-macos/       # Linked only on macOS (theme scripts, Ghostty, global runtimes)
 │   ├── tag-linux/       # Linked only on Linux (empty for now)
 │   └── tag-sandbox/     # Linked only in Docker sandboxes (mise trust for ~/workspace)
@@ -340,9 +340,9 @@ machine, so the agents' configuration follows the locked versions:
   that tell Claude Code and Codex which pane they run in, report their
   status, and let Rex resume them;
 - `leaf agent setup`: Leaf's plan-review hooks and its skills (`leaf`,
-  `leaf-plan`, `leaf-review`, ...). The hooks run `~/bin/leaf-global`, which
-  starts the locked Leaf from any directory, so they keep working across
-  Leaf upgrades;
+  `leaf-plan`, `leaf-review`, ...). The hooks name the locked Leaf's
+  install path, so reconcile runs the setup again after a Leaf upgrade, and
+  Codex asks to trust its changed hook once (`/hooks`);
 - `leaf rex install`, written to `~/.local/share/dev-setup/leaf-rex/` and
   loaded by `dotfiles/config/rex/init.lua`: Leaf's command palette actions
   (Leaf: Review Diff, Open Document, Review This Branch, ...).
