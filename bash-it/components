@@ -1,9 +1,0 @@
-# Bash-it components enabled by script/reconcile, one "type name" per line,
-# where type is plugin, alias or completion. Example:
-#
-#   plugin git
-#   completion docker
-#
-# The theme and Bash-it settings live in dotfiles/bash_it_profile.
-# No components are enabled: aliases, completions and functions come from the
-# dotfiles themselves.

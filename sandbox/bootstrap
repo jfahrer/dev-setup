@@ -62,11 +62,12 @@ if [[ "$(readlink "$codex_system_config" 2>/dev/null)" != "$DEV_SETUP_ROOT/sandb
   fi
 fi
 
-# Neovim plugins at the commits in lazy-lock.json. lazy.nvim's first install
-# takes each plugin's latest commit and rewrites the lock file, which is this
-# repository's (dirtying the checkout, so script/update refuses to run). Undo
-# that rewrite, then check out the locked commits. Only a lock file that was
-# clean before is reset.
+# Neovim plugins at the commits in lazy-lock.json. lazy.nvim installs in
+# rounds: first LazyVim, then the plugins LazyVim's spec adds. After each round
+# it rewrites the lock file (this repository's, dirtying the checkout) with
+# only the plugins installed so far, so the second round finds no locked
+# commits and takes the latest ones. Undo that rewrite, then check out the
+# locked commits. Only a lock file that was clean before is reset.
 # The kit's install hook has only a minimal PATH; Neovim comes from mise.
 lock="dotfiles/config/nvim/lazy-lock.json"
 PATH="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
