@@ -1,12 +1,6 @@
 return {
-  "mrjones2014/smart-splits.nvim",
+  "smart-splits-nvim/smart-splits.nvim",
   lazy = false,
-  init = function()
-    -- Inside Rex, use lua/smart-splits/mux/rex.lua.
-    if vim.env.REX_BLOCK then
-      vim.g.smart_splits_multiplexer_integration = "rex"
-    end
-  end,
   keys = {
     { "<A-h>", function() require("smart-splits").resize_left() end, mode = { "n", "i" } },
     { "<A-j>", function() require("smart-splits").resize_down() end, mode = { "n", "i" } },
@@ -50,11 +44,17 @@ return {
     },
   },
   config = function()
-    require("smart-splits").setup({
+    local opts = {
       ignored_filetypes = { "nofile", "quickfix", "qf", "prompt" },
       ignored_buftypes = { "nofile" },
-      -- Stop at the outer edge in Rex instead of wrapping around.
-      at_edge = vim.g.smart_splits_multiplexer_integration == "rex" and "stop" or nil,
-    })
+    }
+    -- Inside Rex, hand over to Rex panes (lua/user/smart-splits-rex.lua) and
+    -- stop at the outer edge instead of wrapping around. Sections are set only
+    -- here: smart-splits takes an empty table for a list and drops its defaults.
+    if vim.env.REX_BLOCK then
+      opts.move = { at_edge = "stop" }
+      opts.mux = { backend = require("user.smart-splits-rex") }
+    end
+    require("smart-splits").setup(opts)
   end,
 }

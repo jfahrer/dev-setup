@@ -120,7 +120,7 @@ rex.action({
 -- Focus, move, resize (smart-splits style, no prefix). When nvim is the
 -- focused program, ctrl/alt+h/j/k/l go to nvim, and smart-splits.nvim hands them back
 -- at the edge of nvim's own windows through the pane_focus / pane_resize_border
--- actions below (~/.config/nvim/lua/smart-splits/mux/rex.lua).
+-- actions below (~/.config/nvim/lua/user/smart-splits-rex.lua).
 local DIRS = { h = "left", j = "down", k = "up", l = "right" }
 for key, dir in pairs(DIRS) do
 	rex.bind("ctrl+" .. key, function(ctx, ev)
