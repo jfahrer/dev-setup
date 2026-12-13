@@ -5,9 +5,9 @@ local M = {}
 local T = "com.superlogical.terminal"
 
 -- The directories in ~/workspace and ~ on the session's server, as picker items
--- ({ id = absolute path, title = path shown with ~ }), and that server's home. The
--- worktrees in a <repo>.worktrees directory (git wt) are listed in its place.
--- lost+found, which a sandbox's workspace volume has, is left out.
+-- ({ id = absolute path, title = path shown with ~ }). The worktrees in a
+-- <repo>.worktrees directory (git wt) are listed in its place. lost+found,
+-- which a sandbox's workspace volume has, is left out.
 local function dir_items(S, ctx)
 	local items, seen, home = {}, {}, nil
 	local function list(dir)
@@ -49,11 +49,11 @@ local function dir_items(S, ctx)
 			end
 		end
 	end
-	return items, home
+	return items
 end
 
 -- The session name for dir: its basename (dots included), or <repo>/<branch> for a
--- worktree in <repo>.worktrees (git wt). session-picker names them the same way.
+-- worktree in <repo>.worktrees (git wt).
 function M.session_name(dir)
 	dir = dir:gsub("/+$", "")
 	local parent, base = dir:match("^(.*)/([^/]+)$")
@@ -84,26 +84,6 @@ local function session_for_dir(S, dir)
 	return created.session_id
 end
 
--- The fzf picker in a floating terminal on the session's server
--- (~/.config/rex/session-picker), for apps that can't show rex.ui prompts. It can
--- only switch to the session it picks when the app's Remote Control is on.
-local function fzf_picker(S, home)
-	local _, err = S.session.new_layer({
-		bounds = { 0.15, 0.1, 0.7, 0.6 },
-		focus = true,
-		layout = {
-			block = {
-				flavor = T .. ".shell",
-				label = "session picker",
-				options = { command = { (home or os.getenv("HOME")) .. "/.config/rex/session-picker" } },
-			},
-		},
-	})
-	if err ~= nil then
-		error(err, 0)
-	end
-end
-
 -- cmd+j: pick a directory in ~/workspace or ~ on the server of the current session
 -- (the Mac, or a sandbox), then switch to the session named after it, creating it
 -- there if needed (like the old tmux prefix K with `tat`). The switch comes from the
@@ -111,13 +91,11 @@ end
 -- the Mac: the app can't select another host's session by ID.
 function M.pick_dir(ctx)
 	local S = server.of(ctx)
-	local items, home = dir_items(S, ctx)
-	local res, err = rex.ui.pick({ title = "Open session for directory", items = items })
+	local res, err = rex.ui.pick({ title = "Open session for directory", items = dir_items(S, ctx) })
 	if res == nil then
-		-- A cancelled pick returns nil, "cancelled"; other errors mean this app
-		-- can't show the prompt.
+		-- A cancelled pick returns nil, "cancelled".
 		if err ~= nil and not tostring(err):find("cancel") then
-			fzf_picker(S, home)
+			error(err, 0)
 		end
 		return
 	end
