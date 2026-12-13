@@ -1,0 +1,11 @@
+# Codex system configuration for sandboxes: /etc/codex/config.toml links here
+# (sandbox/bootstrap). Codex reads it below the user's ~/.codex/config.toml,
+# which Codex and sandbox/startup edit, and never writes it.
+[features]
+# Run each Codex session in its own terminal instead of handing it to a shared
+# background server. Hooks then run in the agent's Rex pane: Leaf can open a
+# review beside it, and Rex can resume the session after a restart.
+daemon_auto_start = false
+# Don't download newer server releases into ~/.codex/packages: Codex's version
+# comes from mise.lock.
+daemon_updates = false

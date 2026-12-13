@@ -45,6 +45,23 @@ fi
 
 "$DEV_SETUP_ROOT/script/bootstrap"
 
+as_root() {
+  if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi
+}
+
+# Codex's system configuration (sandbox/codex.toml): no shared background
+# server, no self-updates. A link, so script/update carries later changes.
+codex_system_config=/etc/codex/config.toml
+if [[ "$(readlink "$codex_system_config" 2>/dev/null)" != "$DEV_SETUP_ROOT/sandbox/codex.toml" ]]; then
+  if [[ -e "$codex_system_config" && ! -L "$codex_system_config" ]]; then
+    warn "$codex_system_config exists and is not a link; leaving it alone (see sandbox/codex.toml)."
+  else
+    progress "Linking $codex_system_config to sandbox/codex.toml"
+    as_root mkdir -p /etc/codex
+    as_root ln -sfn "$DEV_SETUP_ROOT/sandbox/codex.toml" "$codex_system_config"
+  fi
+fi
+
 # Neovim plugins at the commits in lazy-lock.json. lazy.nvim's first install
 # takes each plugin's latest commit and rewrites the lock file, which is this
 # repository's (dirtying the checkout, so script/update refuses to run). Undo
