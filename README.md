@@ -104,10 +104,11 @@ opens a shell without Rex.
 only pushed commits) to `~/.dev-setup` and runs `sandbox/bootstrap`: the
 `sandbox` rcm tag, the ordinary Linux bootstrap, Codex's system
 configuration, and Neovim plugins at the commits in `lazy-lock.json`.
-`~/.gitconfig` is left to sbx and includes the managed Git configuration.
 It takes about four minutes.
 
-**Start.** The startup hook runs `sandbox/startup`, which starts the Rex
+**Start.** The startup hook runs `sandbox/startup`, which links
+`~/.gitconfig` (on the first start, once sbx has written its own Git
+settings, which only matter for bind-mounted workspaces) and starts the Rex
 server. It listens, without authentication, on port 7297, which sbx
 publishes only on the Mac's loopback interface. `script/sandbox connect` pins
 that to a fixed port (47300-47399, kept across restarts) and prints the

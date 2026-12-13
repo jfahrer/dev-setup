@@ -40,6 +40,15 @@ in_sandbox_env() {
   (cd "$HOME" && env -i "${sandbox_env[@]}" REX_AUTOSTART=0 "$@")
 }
 
+# Git: sbx writes ~/.gitconfig once, on the first start, before this hook
+# (see sandbox/bootstrap). Its settings are for workspaces bind-mounted from
+# the Mac, which these sandboxes don't have (~/workspace is a volume), so the
+# file gives way to the managed configuration, linked as on other machines.
+if [[ ! -L "$HOME/.gitconfig" ]]; then
+  progress "Linking ~/.gitconfig to dotfiles/gitconfig"
+  ln -sfn "$DEV_SETUP_ROOT/dotfiles/gitconfig" "$HOME/.gitconfig"
+fi
+
 command -v rex >/dev/null 2>&1 || die "rex is not installed; run ~/.dev-setup/sandbox/bootstrap."
 
 if in_sandbox_env rex server status >/dev/null 2>&1; then
