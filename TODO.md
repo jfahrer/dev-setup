@@ -44,6 +44,10 @@
       sbx sets), then the session closes at once with status 0, with or
       without Xvfb. Needs libnss3, libnspr4, libgtk-3-0t64, libasound2t64,
       libgbm1; installs from GitHub releases with mise. Ask upstream.
+      Not installed anywhere until it works in sandboxes; then add it to the
+      shared mise config with its libraries in linux/packages.txt,
+      TERMINAL_BROWSER_NO_TELEMETRY=1, and its skill links (versioned paths)
+      handled in the agents step. Leaf's browser uses it automatically.
 - [ ] dev: cli for system management
 - [ ] rex: Agent board - seeing all my agents at a glance
 - [ ] nvim: review flow
