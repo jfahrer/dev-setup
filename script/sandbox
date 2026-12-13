@@ -7,23 +7,19 @@
 #   script/sandbox create NAME [--ref BRANCH] [--repo URL] [SBX_CREATE_OPTION...]
 #       Create a sandbox from the kit. Its install hook clones dev-setup
 #       (default: the public repository, branch main) and provisions the
-#       environment; then it is connected to Rex (below). Options after NAME
+#       environment; then it is connected (below). Options after NAME
 #       go to `sbx create`, for example --memory 16g or --cpus 8.
 #   script/sandbox connect NAME
 #       Start the sandbox if needed, publish its Rex server on a fixed Mac
-#       loopback port (47300-47399; sbx keeps it across restarts), and register
-#       it as the Rex host "sbx-NAME" for `rex -S sbx-NAME ...`. The Rex app
-#       doesn't show hosts added this way: add http://127.0.0.1:PORT there by
-#       hand, once, and keep the app's Remote Control off (README: Docker
-#       sandboxes).
+#       loopback port (47300-47399; sbx keeps it across restarts), and print
+#       the address to add in the Rex app, once. Keep the app's Remote
+#       Control off (README: Docker sandboxes).
 #   script/sandbox update [NAME...]
 #       Run script/update inside each sandbox (default: every running one):
 #       fast-forward its dev-setup checkout and reconcile. Running Rex
-#       sessions and agents keep running; it says when a restart is needed.
-#   script/sandbox restart NAME [--yes]
-#       Stop and start the sandbox, which ends every program in it (agents
-#       included); Rex restores its sessions with fresh shells. For updates
-#       that need it, such as a new Rex server.
+#       sessions and agents keep running; it says when a restart is needed:
+#       `sbx stop NAME && script/sandbox connect NAME` (ends every program in
+#       it; Rex restores the sessions with fresh shells).
 #   script/sandbox recreate NAME [--yes] [--ref BRANCH] [--repo URL] [SBX_CREATE_OPTION...]
 #       Remove the sandbox and create it again from the current kit, for
 #       changes to sandbox/kit.yaml or the base image. The kit's volumes
@@ -31,8 +27,8 @@
 #       port stays, and the dev-setup branch stays unless --ref is given.
 #       Everything else in the sandbox is rebuilt.
 #   script/sandbox rm NAME [--keep-volumes]
-#       Remove the sandbox (`sbx rm`, which asks first), its volumes (sbx asks
-#       again) and its Rex host.
+#       Remove the sandbox (`sbx rm`, which asks first) and its volumes (sbx
+#       asks again). Remove its host in the Rex app by hand.
 #
 # --yes skips the confirmation before ending the programs in a sandbox.
 
@@ -63,12 +59,6 @@ sandbox_exists() {
 
 sandbox_running() {
   sbx ls --json | jq -e --arg name "$1" 'any(.[]; .name == $name and .status == "running")' >/dev/null
-}
-
-# The endpoints of the Rex host LABEL, one per line; fails if there is none.
-rex_host_endpoints() {
-  rex hosts list --json |
-    jq -er --arg label "$1" '[.hosts[]? | select(.host.label == $label)] | if length == 0 then error("none") else .[0].host.endpoints[] end' 2>/dev/null
 }
 
 # The pinned Mac port of sandbox NAME's Rex server, if it has one.
@@ -157,7 +147,7 @@ cmd_create() {
 
 # cmd_connect NAME [PORT]: PORT is the Mac port to keep, when it is free.
 cmd_connect() {
-  local name="${1:-}" port label endpoint current
+  local name="${1:-}" port
   [[ -n "$name" ]] || usage
   sandbox_exists "$name" || die "no sandbox named $name."
 
@@ -171,23 +161,8 @@ cmd_connect() {
   fi
   [[ -n "$port" ]] || port="$(pin_port "$name")"
 
-  label="sbx-$name"
-  endpoint="http://127.0.0.1:$port"
-  if ! current="$(rex_host_endpoints "$label")"; then
-    rex hosts add "$label" "$endpoint" >/dev/null
-    info "Added Rex host $label ($endpoint)"
-  elif [[ "$current" != "$endpoint" ]]; then
-    rex hosts edit "$label" --endpoint "$endpoint" >/dev/null
-    info "Updated Rex host $label ($endpoint)"
-  else
-    info "Rex host $label is $endpoint"
-  fi
-
-  rex -S "$label" server status >/dev/null 2>&1 ||
-    warn "the Rex server in $name does not answer yet; it starts with the sandbox (sandbox/startup)."
-  info "On the command line: rex -S $label new SESSION"
-  info "In the Rex app, which doesn't show hosts added from the command line, add it once"
-  info "by hand: Add Remote Host..., address $endpoint. The port stays the same across restarts."
+  info "Sandbox $name's Rex server: http://127.0.0.1:$port"
+  info "In the Rex app, add it once (Add Remote Host...); the port stays the same across restarts."
 }
 
 cmd_update() {
@@ -209,25 +184,6 @@ cmd_update() {
     sbx exec "$name" /home/agent/.dev-setup/script/update || failed+=("$name")
   done
   ((${#failed[@]} == 0)) || die "update failed in: ${failed[*]}"
-}
-
-cmd_restart() {
-  local name="" yes=false
-  while (($# > 0)); do
-    case "$1" in
-    -y | --yes) yes=true ;;
-    *) name="$1" ;;
-    esac
-    shift
-  done
-  [[ -n "$name" ]] || usage
-  sandbox_exists "$name" || die "no sandbox named $name."
-  if sandbox_running "$name"; then
-    confirm "Restarting $name ends every program in it, agents included; Rex restores the sessions with fresh shells."
-    progress "Stopping sandbox $name"
-    sbx stop "$name" >/dev/null
-  fi
-  cmd_connect "$name"
 }
 
 cmd_recreate() {
@@ -294,10 +250,7 @@ cmd_rm() {
   if sandbox_exists "$name"; then
     exit 1
   fi
-  if rex_host_endpoints "sbx-$name" >/dev/null; then
-    rex hosts remove "sbx-$name" >/dev/null
-    info "Removed Rex host sbx-$name"
-  fi
+  info "Remove its host in the Rex app by hand."
   mapfile -t volumes < <(sbx volume ls --sandbox "$name" --json | jq -r '.[].name')
   ((${#volumes[@]} > 0)) || return 0
   if [[ "$keep" == true ]]; then
@@ -311,7 +264,7 @@ cmd_rm() {
 }
 
 case "${1:-}" in
-create | connect | update | restart | recreate | rm)
+create | connect | update | recreate | rm)
   cmd="$1"
   shift
   "cmd_$cmd" "$@"
