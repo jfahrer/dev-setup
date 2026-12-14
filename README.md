@@ -243,6 +243,34 @@ app/fix-x`.
 Worktrees in one sandbox are for organization only: every agent there can
 read and change all of them.
 
+### Trying Workmux alongside workspace
+
+Run [Workmux](https://workmux.dev/guide/rex/) inside a Rex terminal in the
+repository on the Mac or in a sandbox. It uses the same worktree directories
+as `git wt` and creates separate Rex sessions prefixed with `wm-`. Keep
+Remote Control off and use `Cmd-K` to select the session, e.g.
+`wm-app/try-workmux`. The launching shell stays where it was.
+
+```sh
+workmux add try/workmux --dry-run  # preview the path, session and setup
+workmux add try/workmux            # Claude, Editor and Shell
+workmux close try-workmux          # end the session, keep the worktree and branch
+workmux open try-workmux           # reopen using the directory name
+```
+
+The [defaults](dotfiles/config/workmux/config.yaml) copy `mise.local.toml`
+when present. To try the [Coco layout](dotfiles/config/workmux/projects/coco.yaml)
+from Coco, pass the personal config to both `add` and `open`. Creating the
+worktree runs `mise exec -- bin/setup --skip-server` before opening Codex,
+Editor, Server (with jobs on the right), Console and Shell.
+
+```sh
+workmux add try/coco --config ~/.config/workmux/projects/coco.yaml
+```
+
+Use one launcher per branch. Separate sessions for the same worktree share
+files, and removing that worktree affects both.
+
 ### Resuming work
 
 Disconnecting the Rex app leaves processes running. After a restart Rex

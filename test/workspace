@@ -122,4 +122,31 @@ echo 'workspace() { tab First /bin/sleep 300; tab Second /bin/sleep 300; target 
 assert_status "missing target falls back successfully" 0 workspace fallback
 assert_contains "missing target warning" "$(last_output)" "no tab named 'Missing'"
 assert_eq "missing target opens the first tab" "$original" "$(inspect | jq -r '.windows[0].window_id')"
+
+# Exercise both Workmux layouts without starting agents or the real app.
+export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
+cp -R "$ROOT/dotfiles/config/workmux" "$XDG_CONFIG_HOME/"
+new_shell launcher
+cd "$WS" || exit 1
+git init -q -b main coco
+cd coco || exit 1
+mkdir bin
+printf '%s\n' '#!/bin/sh' 'echo "$@" > setup-args' > bin/setup
+chmod +x bin/setup
+git add bin/setup
+git -c user.name=test -c user.email=test@example.com commit -qm init
+echo '# local environment' > mise.local.toml
+assert_status "Workmux creates a separate session" 0 workmux add -C try/default
+assert_eq "Workmux copies the project environment" "# local environment" "$(cat ../coco.worktrees/try-default/mise.local.toml)"
+view="$(rex --autostart=false session inspect wm-coco/try-default --json)"
+assert_eq "default Workmux tabs" "Claude Editor Shell" "$(jq -r '[.windows[].label]|join(" ")' <<<"$view")"
+assert_status "Workmux closes its own session" 0 workmux close try-default
+assert_eq "close keeps the worktree and branch" "try/default" "$(git -C ../coco.worktrees/try-default branch --show-current)"
+assert_status "Workmux uses the personal Coco layout" 0 workmux add -b -C try/coco --config "$XDG_CONFIG_HOME/workmux/projects/coco.yaml"
+assert_eq "setup runs in the Coco worktree" "--skip-server" "$(cat ../coco.worktrees/try-coco/setup-args)"
+view="$(rex --autostart=false session inspect wm-coco/try-coco --json)"
+assert_eq "Coco Workmux tabs" "Codex Editor Server Console Shell" "$(jq -r '[.windows[].label]|join(" ")' <<<"$view")"
+assert_eq "Coco Workmux jobs occupy the right 40%" "horizontal 0.6" "$(jq -r '
+  .windows[2].layers[0].layout.split | [.direction, .ratio] | join(" ")' <<<"$view")"
+assert_eq "Workmux leaves the launching session intact" "launcher 1" "$(inspect | jq -r '[.label, (.windows|length)]|join(" ")')"
 finish

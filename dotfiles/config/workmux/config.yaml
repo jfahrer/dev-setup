@@ -1,0 +1,20 @@
+# Share git wt's directory layout, but give Workmux its own Rex sessions.
+worktree_dir: "../{project}.worktrees"
+window_prefix: "wm-{project}/"
+mode: session
+nerdfont: true
+
+files:
+  copy:
+    - mise.local.toml
+
+agent: claude
+windows:
+  - name: Claude
+    panes:
+      - command: <agent>
+        focus: true
+  - name: Editor
+    panes:
+      - command: nvim
+  - name: Shell

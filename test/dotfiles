@@ -16,6 +16,9 @@ assert_eq "the bashrc link points into the checkout" "$ROOT/dotfiles/bashrc" "$(
 assert_eq ".config/nvim is a directory link" "$ROOT/dotfiles/config/nvim" "$(readlink "$home/.config/nvim")"
 assert_eq "workspace is on the user's PATH" "$ROOT/dotfiles/bin/workspace" "$(readlink "$home/bin/workspace")"
 assert_eq "workspace configuration is a directory link" "$ROOT/dotfiles/config/workspace" "$(readlink "$home/.config/workspace")"
+for file in config.yaml projects/coco.yaml; do
+  assert_eq "workmux links $file" "$ROOT/dotfiles/config/workmux/$file" "$(readlink "$home/.config/workmux/$file")"
+done
 assert_eq "the mise.lock link points into the checkout" \
   "$ROOT/dotfiles/config/mise/mise.lock" "$(readlink "$home/.config/mise/mise.lock")"
 if [[ "$tag" == macos ]]; then

@@ -1,0 +1,23 @@
+# Pass --config ~/.config/workmux/projects/coco.yaml to add and open.
+post_create:
+  - mise exec -- bin/setup --skip-server
+
+agent: codex
+windows:
+  - name: Codex
+    panes:
+      - command: <agent>
+        focus: true
+  - name: Editor
+    panes:
+      - command: nvim
+  - name: Server
+    panes:
+      - command: bin/dev
+      - command: bin/jobs
+        split: horizontal
+        percentage: 40
+  - name: Console
+    panes:
+      - command: bin/rails console
+  - name: Shell

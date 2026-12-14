@@ -372,3 +372,26 @@ checksum = "sha256:4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c
 checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569010"
+
+[[tools.workmux]]
+version = "0.1.286"
+backend = "github:raine/workmux"
+specifiers = ["latest"]
+
+[tools.workmux."platforms.linux-arm64"]
+checksum = "sha256:cfb38acc1e4c9f419008a0ddf66133c53e655e57caac10d54e244492f81b17e5"
+checksum_source = "mise-versions"
+url = "https://github.com/raine/workmux/releases/download/v0.1.286/workmux-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/raine/workmux/releases/assets/819378222"
+
+[tools.workmux."platforms.linux-x64"]
+checksum = "sha256:6a71b06c65b90069eaaac55927ab9f65f3709bf339cfe05a9df60ee3a476940f"
+checksum_source = "mise-versions"
+url = "https://github.com/raine/workmux/releases/download/v0.1.286/workmux-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/raine/workmux/releases/assets/819378221"
+
+[tools.workmux."platforms.macos-arm64"]
+checksum = "sha256:8addb1ee318ab03c857bcecb95cb6dc2144e6e166de63bb79ceedbf800f17487"
+checksum_source = "mise-versions"
+url = "https://github.com/raine/workmux/releases/download/v0.1.286/workmux-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/raine/workmux/releases/assets/819378220"
