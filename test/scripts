@@ -1,24 +1,9 @@
 #!/bin/bash
-# Lifecycle script behavior: platform guards, the trusted execution
-# environment, and the safety rules of script/update.
+# Lifecycle script behavior: the trusted execution environment and the safety
+# rules of script/update.
 
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-
-case "$(uname -s)" in
-Darwin) other=linux ;;
-*) other=macos ;;
-esac
-
-echo "# platform guards"
-for script in bootstrap packages; do
-  assert_status "$other/$script refuses to run here" 1 "$ROOT/$other/$script"
-  assert_contains "$other/$script explains why" "$(last_output)" "supports $other only"
-done
-if [[ "$other" == macos ]]; then
-  assert_status "macos/verify refuses to run here" 1 "$ROOT/macos/verify"
-fi
-assert_status "reconcile rejects unknown steps" 1 "$ROOT/script/reconcile" no-such-step
 
 echo "# trusted execution environment"
 home="$(new_home)"

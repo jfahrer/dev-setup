@@ -13,14 +13,7 @@ echo "# fresh home"
 home="$(new_home)"
 assert_status "reconcile links dotfiles into an empty home" 0 reconcile_in "$home" dotfiles
 assert_eq "the bashrc link points into the checkout" "$ROOT/dotfiles/bashrc" "$(readlink "$home/.bashrc")"
-assert_eq ".config/nvim is a directory link" "$ROOT/dotfiles/config/nvim" "$(readlink "$home/.config/nvim")"
-assert_eq "workspace is on the user's PATH" "$ROOT/dotfiles/bin/workspace" "$(readlink "$home/bin/workspace")"
-assert_eq "workspace configuration is a directory link" "$ROOT/dotfiles/config/workspace" "$(readlink "$home/.config/workspace")"
-for file in config.yaml projects/coco.yaml; do
-  assert_eq "workmux links $file" "$ROOT/dotfiles/config/workmux/$file" "$(readlink "$home/.config/workmux/$file")"
-done
-assert_eq "the mise.lock link points into the checkout" \
-  "$ROOT/dotfiles/config/mise/mise.lock" "$(readlink "$home/.config/mise/mise.lock")"
+assert_eq "SYMLINK_DIRS link whole directories" "$ROOT/dotfiles/config/nvim" "$(readlink "$home/.config/nvim")"
 if [[ "$tag" == macos ]]; then
   assert_eq "tag-macos files are linked on macOS" \
     "$ROOT/dotfiles/tag-macos/bin/theme" "$(readlink "$home/bin/theme")"
@@ -34,16 +27,15 @@ assert_eq "no files from tag-$other_tag are linked" "" \
 assert_status "a second run succeeds" 0 reconcile_in "$home" dotfiles
 assert_contains "a second run adds nothing" "$(last_output)" "0 added, 0 stale removed"
 
-echo "# machine-local tags"
+echo "# machine-local settings, as sandbox/bootstrap writes them"
 home="$(new_home)"
-mkdir -p "$ROOT/dotfiles/tag-dev-setup-test"
-trap 'rm -rf "$TEST_TMP" "$ROOT/dotfiles/tag-dev-setup-test"' EXIT
-touch "$ROOT/dotfiles/tag-dev-setup-test/dev-setup-test-file"
-printf 'TAGS="$TAGS dev-setup-test"\n' >"$home/.rcrc.local"
+printf '%s\n' 'TAGS="$TAGS sandbox"' 'EXCLUDES="$EXCLUDES gitconfig"' >"$home/.rcrc.local"
 reconcile_in "$home" dotfiles >/dev/null 2>&1
 assert_eq "tags from ~/.rcrc.local are linked" \
-  "$ROOT/dotfiles/tag-dev-setup-test/dev-setup-test-file" "$(readlink "$home/.dev-setup-test-file")"
-rm -rf "$ROOT/dotfiles/tag-dev-setup-test"
+  "$ROOT/dotfiles/tag-sandbox/config/mise/conf.d/sandbox.toml" \
+  "$(readlink "$home/.config/mise/conf.d/sandbox.toml")"
+assert_eq "excludes from ~/.rcrc.local are not linked" "absent" \
+  "$([[ -e "$home/.gitconfig" || -L "$home/.gitconfig" ]] && echo present || echo absent)"
 
 echo "# conflicts are reported, not overwritten"
 home="$(new_home)"

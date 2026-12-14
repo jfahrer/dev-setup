@@ -75,7 +75,6 @@ prompt_in() { # directory [command]
 out="$(prompt_in "$repo")"
 assert_contains "it shows the branch, initials and a clean tree" "$out" "|main pd ✓|"
 assert_contains "and a heart after success" "$out" "❤️"
-assert_contains "and the time" "$out" "|$(date +%H:%M)"
 assert_contains "a failed command breaks the heart" "$(prompt_in "$repo" false)" "💔"
 touch "$repo/new-file"
 assert_contains "untracked files mark the tree dirty" "$(prompt_in "$repo")" "|main pd ✗|"

@@ -6,9 +6,9 @@
 #
 # Suites (default: lint dotfiles shell scripts sandbox):
 #   lint      shellcheck on all shell code
-#   dotfiles  rcm linking, conflicts, stale links, migration from ~/.dotfiles
+#   dotfiles  rcm linking, conflicts, stale links, machine-local tags
 #   shell     Bash startup in every execution context
-#   scripts   platform guards, trusted PATH, script/update safety
+#   scripts   trusted PATH, script/update safety
 #   sandbox   sandbox lifecycle with a fake sbx and a temporary Git remote
 #   workspace workspace launcher in an isolated Rex server (needs rex)
 #   linux     full bootstrap twice in a clean Ubuntu container (needs Docker)
