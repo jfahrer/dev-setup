@@ -42,5 +42,9 @@ jobs:
         run: brew install bash bash-completion git mise rcm
       - name: Install the locked toolchain
         run: cd "$HOME" && mise install --locked
+        env:
+          # terminal-browser's postinstall lives in this checkout, not in
+          # ~/.dev-setup.
+          DEV_SETUP_DIR: ${{ github.workspace }}
       - name: Run the test suites
         run: test/run lint dotfiles shell scripts sandbox
