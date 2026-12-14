@@ -1,0 +1,3 @@
+interface:
+  display_name: "Review Dependencies"
+  short_description: "Check upgrade provenance, upstream diffs and Neovim breakage"

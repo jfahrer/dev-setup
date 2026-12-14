@@ -20,7 +20,7 @@ describes what it does.
 | `script/bootstrap` | Initial provisioning of a new Mac or Debian/Ubuntu machine, including machine-level settings |
 | `script/reconcile [STEP...]` | Apply missing packages, dotfile links, mise tools, agent integrations and sbx settings |
 | `script/update` | Pull approved changes (fast-forward only), then reconcile. On Linux, also upgrade mise and Rex |
-| `script/upgrade` | Propose newer mise tool versions in `mise.lock` without committing |
+| `script/playground` | Try upgrades in a disposable Ubuntu container (see [Upgrading dependencies](#upgrading-dependencies)) |
 | `script/verify` | Read-only check of the development environment |
 | `macos/verify` | Read-only check of the Mac's security settings (uses sudo) |
 | `script/sandbox` | Create, connect, update, recreate and remove Docker sandboxes (Mac only) |
@@ -301,19 +301,34 @@ on the machine where you make them. Run `script/reconcile` after adding
 files, packages or tools, then commit and push. Other machines pick the
 change up with `script/update`.
 
-### Upgrading tools on macOS or Linux
+### Upgrading dependencies
 
-1. `script/upgrade` resolves newer versions within the specifiers in the mise
-   configuration, installs them, and records them in `mise.lock` with
-   checksums for macOS arm64 and Linux x64/arm64. Node and Ruby are pinned
-   to exact versions: change the pin in `dotfiles/config/mise/config.toml`
-   first, and `script/upgrade` installs and records the new one.
-2. Test: open a new shell, run `script/verify` and `test/run`.
-3. Approve: commit `mise.lock` and push.
-4. Distribute: `script/update` on other machines, `script/sandbox update` for
-   sandboxes. Running agents keep their version until restarted.
+mise tools (`mise.lock`) and Neovim plugins (`lazy-lock.json`) change only
+through reviewed lockfile commits. mise takes only releases at least seven
+days old (`minimum_release_age`, a global setting that also applies to
+projects); exact pins such as Node and Ruby are not filtered.
 
-To roll back, revert the commit and run `script/reconcile`.
+Try upgrades in a disposable container, never on the Mac:
+
+```sh
+script/playground                     # shell in a fresh container; exit removes it
+  mise upgrade aqua:openai/codex        # full tool name, as in config.toml
+  nvim, then :Lazy update vim-test
+  git diff; script/verify; test/run
+script/playground --out ~/locks       # also copy changed lockfiles out on exit
+script/playground --pr 42             # main plus a proposal's lockfile
+script/playground --pr 42 -- test/run # a command instead of the shell
+```
+
+Every Monday (or on demand), `dependency-proposals.yml` runs
+`mise lock --global --bump` and `Lazy! update` in fresh containers and opens a
+draft pull request per changed lockfile, unless one is still open. It starts
+`ci.yml` on the branch, since pull requests opened by the workflow token run
+no CI themselves. Opening them needs Settings > Actions > General > "Allow
+GitHub Actions to create and approve pull requests".
+
+Review with the `review-dependencies` skill (`$review-dependencies 42`, or a
+local diff), merge, then `script/update` elsewhere and `script/sandbox update`.
 
 Not version-locked: Homebrew packages (`brew upgrade` deliberately), Debian
 packages, and mise and Rex on Linux, whose apt repositories serve only their

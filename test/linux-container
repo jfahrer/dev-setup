@@ -21,19 +21,8 @@ as_user() {
     PATH=/usr/local/bin:/usr/bin:/bin ${GITHUB_TOKEN:+GITHUB_TOKEN="$GITHUB_TOKEN"} "$@"
 }
 
-step "prerequisites from the README: git and a sudo-capable account"
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq && apt-get install -y -qq --no-install-recommends sudo git ca-certificates >/dev/null
-useradd --create-home --shell /bin/bash "$user"
-printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$user" >/etc/sudoers.d/$user
-cp -R /src "$repo"
-git -C "$repo" init -q -b main
-git -C "$repo" add -A
-git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm snapshot
-chown -R "$user:$user" "$repo"
-
-step "script/bootstrap"
-if as_user "$repo/script/bootstrap" >/tmp/bootstrap.log 2>&1; then
+step "script/bootstrap as a sudo-capable account (linux/container-provision)"
+if bash /src/linux/container-provision >/dev/null; then
   pass "bootstrap succeeds on a clean machine"
 else
   fail "bootstrap succeeds on a clean machine"

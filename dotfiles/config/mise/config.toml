@@ -1,12 +1,13 @@
 # Shared global toolchain for every machine (macOS and Linux sandboxes).
 #
 # Versions stay loose here; the exact approved versions live in mise.lock next
-# to this file (written through the rcm symlink into the repository). Approve
-# new versions with script/upgrade and commit the lockfile diff;
-# every machine then installs exactly those versions with script/reconcile.
+# to this file (written through the rcm symlink into the repository). New
+# versions arrive as reviewed lockfile changes (weekly CI proposals, or an
+# experiment in script/playground); every machine then installs exactly those
+# versions with script/reconcile.
 #
 # Node and Ruby are global on every machine at the exact versions pinned
-# below; script/upgrade keeps them there until the pin itself is changed.
+# below; lockfile updates keep them there until the pin itself is changed.
 # Projects override them with mise.toml or .ruby-version/.node-version.
 # Declare Go in the mise.toml of projects that use it.
 #
@@ -45,6 +46,10 @@ DISABLE_AUTOUPDATER = "1"
 TERMINAL_BROWSER_NO_TELEMETRY = "1"
 
 [settings]
+# Loose requests such as "latest" resolve only to releases at least seven
+# days old. Global, so it also applies to projects. Exceptions would go in
+# minimum_release_age_excludes = [...]; --minimum-release-age overrides both.
+minimum_release_age = "7d"
 # lockfile stays unset: mise then reads and updates the global mise.lock, which
 # exists, but creates no lockfile in projects that don't have one. (true would
 # drop an untracked mise.lock into every repository with a mise.toml.)

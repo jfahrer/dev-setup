@@ -48,9 +48,12 @@
 
 ## Automation worth adding later
 
-- [ ] Weekly upgrade proposal: a scheduled CI job that runs
-      `script/upgrade`, then `test/run`, and opens a pull request with
-      `mise.lock`, so approving an upgrade is a review.
+- [ ] Weekly dependency proposals (README: Upgrading dependencies): enable
+      "Allow GitHub Actions to create and approve pull requests" or open them
+      from the pushed branch, and watch the first run on GitHub (only the
+      container steps were run locally).
+- [ ] mise: decide whether Codex and Claude Code skip the seven-day minimum
+      release age (`minimum_release_age_excludes`).
 - [ ] Project sandboxes: a kit argument (`project=URL`) that clones the
       repository to ~/workspace and runs `mise install` there on create.
 - [ ] Desktop notifications when an agent in any sandbox waits for input

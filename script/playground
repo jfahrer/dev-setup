@@ -1,0 +1,80 @@
+#!/bin/bash
+# Try upgrades in a disposable Ubuntu container provisioned by script/bootstrap
+# from the tracked files of this checkout (uncommitted edits included). Opens a
+# login shell in ~/.dev-setup for ordinary commands (mise upgrade, :Lazy update,
+# git diff, script/verify, test/run). Nothing from the host is shared, and the
+# container is removed on exit.
+#
+# Usage: script/playground [--pr NUMBER] [--out DIR] [-- COMMAND...]
+#
+#   --pr NUMBER  Use local main plus the lockfile of this pull request. It may
+#                change only mise.lock or lazy-lock.json.
+#   --out DIR    On exit, copy changed lockfiles to DIR (never applied here).
+#   COMMAND      Run this instead of the shell and exit with its status.
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+locks=(dotfiles/config/mise/mise.lock dotfiles/config/nvim/lazy-lock.json)
+pr="" out="" command=()
+while (($# > 0)); do
+  case "$1" in
+  --pr) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--pr takes a number"; pr="$2"; shift 2 ;;
+  --out) [[ -n "${2:-}" ]] || die "--out takes a directory"; out="$2"; shift 2 ;;
+  --) shift; command=("$@"); break ;;
+  -h | --help) sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) die "unknown argument: $1 (see --help)" ;;
+  esac
+done
+
+repo=(git -C "$DEV_SETUP_ROOT")
+stage="$(mktemp -d)"
+container=""
+# shellcheck disable=SC2329 # run by the EXIT trap
+cleanup() {
+  [[ -z "$container" ]] || docker rm -f "$container" >/dev/null
+  rm -rf "$stage"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+if [[ -z "$pr" ]]; then
+  (cd "$DEV_SETUP_ROOT" && git ls-files -z | while IFS= read -r -d '' path; do
+    if [[ -e "$path" || -L "$path" ]]; then printf '%s\0' "$path"; fi # skip local deletions
+  done | COPYFILE_DISABLE=1 tar --no-xattrs -cf - --null -T -) | tar -xf - -C "$stage"
+else
+  "${repo[@]}" fetch --quiet --no-tags origin "refs/pull/$pr/head" || die "cannot fetch pull request #$pr"
+  change="$("${repo[@]}" diff --raw --no-renames main...FETCH_HEAD)"
+  # One modified regular file (mode 100644 before and after), a lockfile.
+  [[ "$change" =~ ^:100644\ 100644\ [0-9a-f.]+\ [0-9a-f.]+\ M$'\t'(dotfiles/config/mise/mise\.lock|dotfiles/config/nvim/lazy-lock\.json)$ ]] ||
+    die "pull request #$pr must change only mise.lock or lazy-lock.json:
+$change"
+  "${repo[@]}" archive main | tar -xf - -C "$stage"
+  "${repo[@]}" show "FETCH_HEAD:${BASH_REMATCH[1]}" >"$stage/${BASH_REMATCH[1]}"
+fi
+
+container="$(docker run --detach --init ubuntu:24.04 sleep infinity)"
+(cd "$stage" && COPYFILE_DISABLE=1 tar --no-xattrs -cf - .) |
+  docker exec -i "$container" sh -c 'mkdir /src && tar -xf - -C /src --no-same-owner'
+progress "Provisioning with script/bootstrap (a few minutes)"
+docker exec "$container" bash /src/linux/container-provision ||
+  die "bootstrap failed: $(docker exec "$container" tail -n 40 /tmp/bootstrap.log)"
+
+as_dev=(docker exec -u dev -w /home/dev/.dev-setup -e HOME=/home/dev -e TERM="${TERM:-xterm}")
+status=0
+if ((${#command[@]} > 0)); then
+  "${as_dev[@]}" "$container" bash -lc "$(printf '%q ' "${command[@]}")" || status=$?
+else
+  tty=()
+  [[ -t 0 && -t 1 ]] && tty=(-it)
+  "${as_dev[@]}" "${tty[@]}" "$container" bash -l || status=$?
+fi
+
+if [[ -n "$out" ]]; then
+  mkdir -p "$out"
+  for lock in "${locks[@]}"; do
+    "${as_dev[@]}" "$container" git diff --quiet -- "$lock" && continue
+    "${as_dev[@]}" "$container" cat "$lock" >"$out/${lock##*/}"
+    info "Changed $lock copied to $out/${lock##*/}"
+  done
+fi
+exit "$status"

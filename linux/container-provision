@@ -1,0 +1,33 @@
+#!/bin/bash
+# Runs as root in a clean Debian/Ubuntu container that has a copy of the
+# repository in /src (started by test/linux or script/playground): installs
+# the README's prerequisites (git and a sudo-capable account "dev"), copies
+# /src to ~dev/.dev-setup as a one-commit repository, so `git diff` there shows
+# what changed since, and runs script/bootstrap as dev. The bootstrap log goes
+# to /tmp/bootstrap.log; its progress lines (==>) to stdout. Exits with the
+# bootstrap's status.
+
+set -uo pipefail
+
+user=dev
+home=/home/$user
+repo=$home/.dev-setup
+
+export DEBIAN_FRONTEND=noninteractive
+if ! apt-get update -qq >/tmp/prerequisites.log 2>&1 ||
+  ! apt-get install -y -qq --no-install-recommends sudo git ca-certificates >>/tmp/prerequisites.log 2>&1; then
+  cat /tmp/prerequisites.log >&2
+  exit 1
+fi
+useradd --create-home --shell /bin/bash "$user"
+printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$user" >/etc/sudoers.d/$user
+cp -R /src "$repo"
+git -C "$repo" init -q -b main
+git -C "$repo" add -A
+git -C "$repo" -c user.name=dev -c user.email=dev@localhost commit -qm snapshot
+chown -R "$user:$user" "$repo"
+
+sudo -u "$user" -H env HOME="$home" USER="$user" TERM=xterm-256color \
+  PATH=/usr/local/bin:/usr/bin:/bin ${GITHUB_TOKEN:+GITHUB_TOKEN="$GITHUB_TOKEN"} \
+  "$repo/script/bootstrap" 2>&1 | tee /tmp/bootstrap.log | { grep --line-buffered '^==> ' || true; }
+exit "${PIPESTATUS[0]}"

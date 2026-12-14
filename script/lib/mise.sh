@@ -1,9 +1,7 @@
-# mise: install the approved (locked) global toolchain and approve upgrades.
+# mise: install the approved (locked) global toolchain.
 # shellcheck shell=bash
 
 MISE_LOCKFILE="$DEV_SETUP_DOTFILES/config/mise/mise.lock"
-# Platforms whose checksums every lockfile update must carry.
-MISE_LOCK_PLATFORMS="macos-arm64,linux-x64,linux-arm64"
 
 mise_require() {
   command -v mise >/dev/null 2>&1 || die "mise is not installed (run script/bootstrap)."
@@ -32,18 +30,6 @@ mise_in_sync() {
 
 mise_lockfile_linked() {
   [[ "$(readlink "$HOME/.config/mise/mise.lock" 2>/dev/null)" == "$MISE_LOCKFILE" ]]
-}
-
-# Resolve newer versions within each specifier, record them in mise.lock for
-# every supported platform, and install them (including an edited exact pin,
-# which `mise upgrade` does not install). All platforms share the tool list.
-mise_upgrade() {
-  mise_require
-  mise_lockfile_linked || die "$HOME/.config/mise/mise.lock is not linked to $MISE_LOCKFILE (run script/reconcile)."
-  run_mise upgrade
-  run_mise lock --global --platform "$MISE_LOCK_PLATFORMS"
-  run_mise install --locked
-  rex_reload_config
 }
 
 # dotfiles/config/rex/init.lua names the Codex binaries mise installed, so that
