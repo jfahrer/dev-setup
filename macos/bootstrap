@@ -1,12 +1,15 @@
 #!/bin/bash
 # Initial provisioning of a Mac: Xcode Command Line Tools, Homebrew and the
 # Brewfile, the Homebrew login shell, the shared environment (script/reconcile),
-# security settings, macOS preferences and software updates.
+# the Neovim plugins at the commits in lazy-lock.json, security settings, macOS
+# preferences and software updates.
 #
 # Machine-level settings are applied here only, never by script/reconcile or
 # script/update. Safe to run again.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+# shellcheck source=../script/lib/nvim.sh
+source "$DEV_SETUP_ROOT/script/lib/nvim.sh"
 require_os macos
 REPO_ROOT="$DEV_SETUP_ROOT"
 
@@ -85,6 +88,9 @@ fi
 
 progress "Applying the shared environment"
 "$REPO_ROOT/script/reconcile"
+
+progress "Installing Neovim plugins at the locked commits"
+nvim_install_plugins
 
 "$REPO_ROOT/macos/security"
 "$REPO_ROOT/macos/defaults"

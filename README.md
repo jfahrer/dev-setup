@@ -59,7 +59,8 @@ git clone https://github.com/jfahrer/dev-setup.git ~/.dev-setup
 `linux/bootstrap` needs root or sudo. It installs `linux/packages.txt`, adds
 the mise and Rex apt repositories and installs both, moves the account's
 default `~/.bashrc` and `~/.bash_profile` to `~/.dev-setup-backup`, then runs
-`script/reconcile` and `script/verify`. Node and Ruby are installed globally
+`script/reconcile`, installs the Neovim plugins at the commits in
+`lazy-lock.json` and runs `script/verify`. Node and Ruby are installed globally
 at the pinned versions; projects bring any other runtime through mise.
 
 ## Docker sandboxes
@@ -86,8 +87,8 @@ opens a shell without Rex.
 
 **Create.** The kit's install hook clones this repository from GitHub (so
 only pushed commits) to `~/.dev-setup` and runs `sandbox/bootstrap`: the
-`sandbox` rcm tag, the ordinary Linux bootstrap, Codex's system
-configuration, and Neovim plugins at the commits in `lazy-lock.json`.
+`sandbox` rcm tag, the ordinary Linux bootstrap (including the Neovim
+plugins) and Codex's system configuration.
 It takes about four minutes.
 
 **Start.** The startup hook runs `sandbox/startup`, which includes the

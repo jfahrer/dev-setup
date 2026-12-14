@@ -12,5 +12,4 @@ Complete these tasks after `script/bootstrap` finishes.
   - Install Browser extension.
   - Enable SSH Agent.
 6. Start Alfred and restore license and default shortcut.
-7. Fire up nvim to trigger the setup
-8. Import Rex themes
+7. Import Rex themes

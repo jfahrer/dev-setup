@@ -1,11 +1,14 @@
 #!/bin/bash
 # Initial provisioning of a Debian or Ubuntu machine (or sandbox): foundational
 # apt packages, mise and the Rex server from their vendors' apt repositories,
-# then the shared environment through script/reconcile.
+# then the shared environment through script/reconcile and the Neovim plugins
+# at the commits in lazy-lock.json.
 #
 # Requires root or sudo. Safe to run again.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
+# shellcheck source=../script/lib/nvim.sh
+source "$DEV_SETUP_ROOT/script/lib/nvim.sh"
 require_os linux
 
 command -v apt-get >/dev/null 2>&1 || die "only Debian and Ubuntu (apt) are supported."
@@ -89,6 +92,9 @@ fi
 
 progress "Applying the shared environment"
 "$DEV_SETUP_ROOT/script/reconcile"
+
+progress "Installing Neovim plugins at the locked commits"
+nvim_install_plugins
 
 "$DEV_SETUP_ROOT/script/verify"
 

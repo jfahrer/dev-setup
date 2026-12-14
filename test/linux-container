@@ -79,6 +79,13 @@ for runtime in node ruby; do
   actual="$(as_user bash -lc "$runtime --version" 2>/dev/null)"
   if [[ "$actual" == *"$locked"* ]]; then pass "$runtime is the locked $locked"; else fail "$runtime '$actual', locked $locked"; fi
 done
+unlocked_plugins="$(while IFS= read -r name commit; do
+  [[ "$(as_user git -C "$home/.local/share/nvim/lazy/$name" rev-parse HEAD 2>/dev/null)" == "$commit" ]] || printf '%s\n' "$name"
+done < <(sed -n 's/^  "\([^"]*\)": {.*"commit": "\([0-9a-f]*\)".*/\1 \2/p' "$repo/dotfiles/config/nvim/lazy-lock.json"))"
+if [[ -z "$unlocked_plugins" ]]; then pass "Neovim plugins are at the locked commits"; else
+  fail "Neovim plugins are at the locked commits"
+  printf '%s\n' "$unlocked_plugins"
+fi
 if as_user bash -lc 'command -v go' >/dev/null 2>&1; then fail "no global Go on Linux"; else pass "no global Go on Linux"; fi
 for tool in rex leaf claude codex terminal-browser; do
   if as_user bash -lc "$tool --version || $tool version" >/dev/null 2>&1; then pass "$tool runs"; else fail "$tool runs"; fi

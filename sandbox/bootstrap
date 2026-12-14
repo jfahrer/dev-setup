@@ -5,8 +5,8 @@
 # again by hand.
 #
 # Adds the sandbox rcm tag, runs the ordinary Linux bootstrap
-# (script/bootstrap, which also sets up Rex's and Leaf's agent integrations)
-# and installs Neovim's plugins. It does not start services: the install hook
+# (script/bootstrap, which also sets up Rex's and Leaf's agent integrations
+# and installs Neovim's plugins). It does not start services: the install hook
 # runs before the sandbox has its runtime environment (credentials, sandbox
 # identity), so the kit's startup hook runs sandbox/startup afterwards, on
 # every start.
@@ -53,23 +53,6 @@ fi
 if [[ ! -e "$HOME/.codex/auth.json" ]]; then
   mkdir -p "$HOME/.codex"
   printf '%s\n' '{ "OPENAI_API_KEY": "proxy-managed" }' >"$HOME/.codex/auth.json"
-fi
-
-# Neovim plugins at the commits in lazy-lock.json. lazy.nvim installs in
-# rounds: first LazyVim, then the plugins LazyVim's spec adds. After each round
-# it rewrites the lock file (this repository's, dirtying the checkout) with
-# only the plugins installed so far, so the second round finds no locked
-# commits and takes the latest ones. Undo that rewrite, then check out the
-# locked commits. Only a lock file that was clean before is reset.
-# The kit's install hook has only a minimal PATH; Neovim comes from mise.
-lock="dotfiles/config/nvim/lazy-lock.json"
-PATH="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
-if command -v nvim >/dev/null 2>&1 && git -C "$DEV_SETUP_ROOT" diff --quiet -- "$lock"; then
-  progress "Installing Neovim plugins at the locked commits"
-  nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 || warn "Neovim plugin install failed"
-  git -C "$DEV_SETUP_ROOT" checkout -- "$lock"
-  nvim --headless "+Lazy! restore" +qa >/dev/null 2>&1 || warn "Neovim plugin restore failed"
-  git -C "$DEV_SETUP_ROOT" diff --quiet -- "$lock" || warn "$lock changed; plugins may not match the lock"
 fi
 
 progress "Sandbox provisioned"
