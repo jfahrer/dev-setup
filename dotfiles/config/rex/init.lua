@@ -241,6 +241,10 @@ rex.set("resume.trust.opencode-last", {
 	run = { "opencode", "--continue" },
 })
 
+-- sbx's interactive mode (`sbx` with no arguments) after a Rex restart. sbx reports
+-- nothing, so Rex detects it in the foreground and starts it again.
+rex.set("resume.trust.sbx", { command = { "sbx" }, detect = true })
+
 -- Leaf: its command palette actions (Leaf: Review Diff, Open Document…, Open
 -- Browser, ...). script/reconcile installs Leaf's own plugin outside this repository
 -- (script/lib/agents.sh), for the locked Leaf version. The actions run `leaf` from
