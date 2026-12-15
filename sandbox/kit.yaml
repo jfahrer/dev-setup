@@ -73,7 +73,7 @@ capabilities:
   - type: com.docker.sandbox/volume@1
     config: {path: /home/agent/.codex, size: 10g}
   - type: com.docker.sandbox/volume@1
-    config: {path: /home/agent/.local/state/rex, size: 2g}
+    config: {path: /home/agent/.local/state/rex, size: 10g}
 
   # The Rex server's HTTP listener. sbx publishes it on the Mac's loopback
   # only; script/sandbox registers it with the Mac's Rex client.
