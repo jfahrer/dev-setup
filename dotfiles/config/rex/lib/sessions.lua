@@ -4,10 +4,12 @@ local M = {}
 
 local T = "com.superlogical.terminal"
 
--- The directories in ~/workspace and ~ on the session's server, as picker items
+-- The directories in ~/workspace, ~/co (work machines) and ~ on the session's
+-- server, as picker items
 -- ({ id = absolute path, title = path shown with ~ }). The worktrees in a
 -- <repo>.worktrees directory (git wt) are listed in its place. lost+found,
--- which a sandbox's workspace volume has, is left out.
+-- which a sandbox's workspace volume has, is left out. A directory that doesn't
+-- exist on the server is skipped.
 local function dir_items(S, ctx)
 	local items, seen, home = {}, {}, nil
 	local function list(dir)
@@ -35,7 +37,7 @@ local function dir_items(S, ctx)
 			items[#items + 1] = { id = path, title = title }
 		end
 	end
-	for _, dir in ipairs({ "~/workspace", "~" }) do
+	for _, dir in ipairs({ "~/workspace", "~/co", "~" }) do
 		local path, names = list(dir)
 		for _, name in ipairs(names or {}) do
 			local sub = path .. "/" .. name
@@ -111,7 +113,7 @@ local function show_on_host(ctx, S, dir)
 	rex.client.queue("session.new")
 end
 
--- cmd+j: pick a directory in ~/workspace or ~ on the server of the current session
+-- cmd+j: pick a directory in ~/workspace, ~/co or ~ on the server of the current session
 -- (the Mac, or a sandbox). On the Mac, switch to the session named after it, creating
 -- it if needed (like the old tmux prefix K with `tat`); the switch comes from the key
 -- press, so it works with the app's Remote Control off. On another host, always open
