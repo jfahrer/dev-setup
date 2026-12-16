@@ -10,19 +10,6 @@ local server = require("lib.server")
 local M = {}
 
 local EPS = 1e-4
--- The Rex CLI. The server doesn't set REX_BIN_DIR, and on macOS /opt/homebrew/bin/rex is
--- another tool, so use the CLI inside the Rex app there; Linux servers (sandboxes) have
--- it at /usr/bin/rex from the Rex apt package.
-local REX_CLI = (function()
-	local mac = os.getenv("HOME")
-		.. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
-	local f = io.open(mac, "r")
-	if f then
-		f:close()
-		return mac
-	end
-	return "/usr/bin/rex"
-end)()
 local mru, tick = {}, 0 -- block_id -> last time we saw it focused
 
 local function touch(id)
@@ -259,7 +246,7 @@ local function reassert_ratio(ctx, session_id, direction, before, after, ratio)
 		"/bin/sh",
 		"-c",
 		'(sleep 0.3; req=$1; shift; "$0" "$@" api call session.resize_pane "$req") >/dev/null 2>&1 &',
-		REX_CLI,
+		server.CLI,
 		req,
 	}
 	for _, a in ipairs(server.cli_args(ctx)) do

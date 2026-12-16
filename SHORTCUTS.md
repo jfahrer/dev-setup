@@ -29,6 +29,7 @@ See [Rex configuration](dotfiles/config/rex/init.lua).
 | `Ctrl-Space 1–9` | Go to a numbered tab |
 | `Ctrl-Space l` | Return to the last tab |
 | `Ctrl-Space t` | Toggle macOS appearance |
+| `Ctrl-Space c` | Start a caffeinate session that keeps the Mac awake |
 | `Cmd-Enter` | Split down, or right if the pane is very wide |
 | `Cmd-i` / `Cmd-o` | Split down / right |
 | `Cmd-Shift-o` | Rotate the split |

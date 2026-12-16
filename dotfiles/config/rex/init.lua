@@ -195,6 +195,17 @@ rex.action({
 })
 rex.bind("cmd+j", "session_from_dir")
 
+-- ctrl+space c: start a session running caffeinate, so the Mac doesn't sleep
+-- (lib/sessions.lua).
+rex.action({
+	name = "session_caffeinate",
+	title = "Keep Mac Awake (caffeinate)",
+	run = function(ctx, args)
+		sessions.caffeinate(ctx)
+	end,
+})
+rex.bind("ctrl+space>c", "session_caffeinate")
+
 -- cmd+[ / cmd+]: previous / next session in the sidebar.
 rex.bind("cmd+[", "session.previous")
 rex.bind("cmd+]", "session.next")

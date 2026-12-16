@@ -142,4 +142,35 @@ function M.pick_dir(ctx)
 	rex.client.queue("session.select", { session_id = session_for_dir(S, dir) })
 end
 
+-- Run the Rex CLI on the Mac against its own server, and return its JSON output.
+-- In a sandbox session, rex.call goes to the sandbox, and the Mac's server has no
+-- label for rex.server, but rex.exec always runs on the Mac.
+local function mac_rex(args)
+	local argv = { server.CLI }
+	for _, a in ipairs(args) do
+		argv[#argv + 1] = a
+	end
+	local res = rex.exec(argv)
+	if not (res and res.ok) then
+		error("rex " .. args[1] .. ": " .. tostring(res and res.stderr), 0)
+	end
+	return rex.json.decode(res.stdout)
+end
+
+-- ctrl+space c: start the Mac's caffeinate session, which keeps the Mac awake while
+-- it runs, unless it is already running. Always on the Mac, also from a sandbox
+-- session, and without switching to it. Ctrl-C in it ends caffeinate, and with it
+-- the session.
+function M.caffeinate(ctx)
+	for _, s in ipairs(mac_rex({ "ls", "--json" }).sessions or {}) do
+		if s.label == "caffeinate" then
+			return
+		end
+	end
+	mac_rex({
+		"new", "caffeinate", "--window", "caffeinate", "--shell=none", "--json",
+		"--", "/usr/bin/caffeinate", "/usr/bin/tail", "-f", "/dev/null",
+	})
+end
+
 return M

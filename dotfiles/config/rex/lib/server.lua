@@ -8,6 +8,20 @@
 -- An action run with `rex do` on a server has no ctx.server: its session is local.
 local M = {}
 
+-- The Rex CLI. The server doesn't set REX_BIN_DIR, and on macOS /opt/homebrew/bin/rex is
+-- another tool, so use the CLI inside the Rex app there; Linux servers (sandboxes) have
+-- it at /usr/bin/rex from the Rex apt package.
+M.CLI = (function()
+	local mac = os.getenv("HOME")
+		.. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+	local f = io.open(mac, "r")
+	if f then
+		f:close()
+		return mac
+	end
+	return "/usr/bin/rex"
+end)()
+
 function M.of(ctx)
 	if ctx and ctx.server then
 		return rex.server(ctx.server)

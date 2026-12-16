@@ -2,6 +2,7 @@
 
 ## Open issues
 
+- [ ] sandbox: Persist bash history file
 - [ ] sandbox: Persist opencode state across re-creations
 - [ ] agnets: Manage skills across harnesses
 - [ ] sandbox: GitHub credential: sandboxes use the Mac's `gh auth token`
