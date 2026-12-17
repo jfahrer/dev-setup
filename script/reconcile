@@ -22,6 +22,9 @@ source "$DEV_SETUP_ROOT/script/lib/mise.sh"
 # shellcheck source=lib/agents.sh
 source "$DEV_SETUP_ROOT/script/lib/agents.sh"
 
+# Shared machines can install these tools per user. Prefer system packages.
+export PATH="$PATH:$HOME/.local/bin"
+
 all_steps=(packages dotfiles mise agents services)
 steps=("$@")
 ((${#steps[@]} > 0)) || steps=("${all_steps[@]}")

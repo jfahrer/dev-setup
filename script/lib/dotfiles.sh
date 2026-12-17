@@ -10,9 +10,9 @@ DOTFILES_MISSING=()
 DOTFILES_CONFLICTS=()
 DOTFILES_STALE=()
 
-# The links rcm would create, as destination:source lines.
-dotfiles_mapping() {
-  RCRC="$DOTFILES_RCRC" lsrc
+# On shared hosts rcm may live in ~/bin. rcup also looks up lsrc on PATH.
+dotfiles_rcm() {
+  PATH="$PATH:$HOME/bin" RCRC="$DOTFILES_RCRC" "$@"
 }
 
 # Classify every managed destination, and find dangling links into this
@@ -24,7 +24,13 @@ dotfiles_plan() {
   local mapping dest src current dir link
   DOTFILES_OK=0 DOTFILES_MISSING=() DOTFILES_CONFLICTS=() DOTFILES_STALE=()
 
-  mapping="$(dotfiles_mapping)"
+  if ! dotfiles_rcm command -v lsrc >/dev/null || ! dotfiles_rcm command -v rcup >/dev/null; then
+    printf 'error: install rcm (lsrc and rcup) with your package manager or under ~/.local.\n' >&2
+    return 1
+  fi
+
+  # The links rcm would create, as destination:source lines.
+  mapping="$(dotfiles_rcm lsrc)" || return
   [[ -n "$mapping" ]] || die "lsrc found no dotfiles in $DEV_SETUP_DOTFILES."
 
   while IFS= read -r line; do
@@ -69,7 +75,7 @@ dotfiles_report_conflicts() {
 
 dotfiles_apply() {
   local link
-  dotfiles_plan
+  dotfiles_plan || return
 
   if ((${#DOTFILES_CONFLICTS[@]} > 0)); then
     dotfiles_report_conflicts
@@ -86,13 +92,13 @@ dotfiles_apply() {
   if ((${#DOTFILES_MISSING[@]} > 0)); then
     # No -f: every destination is either missing or already correct, so rcup
     # has nothing to overwrite.
-    RCRC="$DOTFILES_RCRC" rcup -v
+    dotfiles_rcm rcup -v
   fi
   info "dotfiles: ${DOTFILES_OK} linked, ${#DOTFILES_MISSING[@]} added, ${#DOTFILES_STALE[@]} stale removed"
 }
 
 dotfiles_in_sync() {
-  dotfiles_plan
+  dotfiles_plan || return
   local item
   for item in "${DOTFILES_MISSING[@]}"; do info "  not linked: $item" >&2; done
   for item in "${DOTFILES_CONFLICTS[@]}"; do info "  conflict: $item" >&2; done

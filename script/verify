@@ -53,6 +53,9 @@ if [[ "$os" == linux ]]; then
   warn_stale_rex_server
 fi
 
+# Use the same per-user fallback as reconcile when checking the environment.
+export PATH="$PATH:$HOME/.local/bin"
+
 progress "Dotfiles"
 check "rcm links in sync with $DEV_SETUP_DOTFILES" dotfiles_in_sync
 

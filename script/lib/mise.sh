@@ -4,7 +4,7 @@
 MISE_LOCKFILE="$DEV_SETUP_DOTFILES/config/mise/mise.lock"
 
 mise_require() {
-  command -v mise >/dev/null 2>&1 || die "mise is not installed (run script/bootstrap)."
+  command -v mise >/dev/null 2>&1 || die "mise is not installed. Install it in ~/.local/bin or run script/bootstrap on a machine you administer."
 }
 
 # Install exactly the versions recorded in mise.lock. --locked refuses tools
