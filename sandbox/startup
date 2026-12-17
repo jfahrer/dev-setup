@@ -3,17 +3,13 @@
 # on every sandbox start. Idempotent: a running service is left alone, so
 # active Rex sessions and the agents in them are never restarted.
 #
-# Rex server: the sandbox's own server, separate from the Mac's. Besides its
-# local socket ($XDG_RUNTIME_DIR/rex, used by the rex CLI inside the sandbox),
-# it listens on TCP port 7297 for the Mac's Rex client. Rex has no
-# authentication on plain TCP, so every connection gets full access to this
-# server; sbx publishes the port only on the Mac's loopback interface (port@1
-# in kit.yaml), never to the network.
+# Rex server: the sandbox's own server, separate from the Mac's. It listens
+# only on its local socket ($XDG_RUNTIME_DIR/rex/server.sock), no TCP and no
+# anonymous access. The Mac's Rex app reaches it through prexy, which runs
+# `sbx exec NAME socat` to that socket (script/sandbox connect).
 
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
 require_os linux
-
-REX_PORT=7297
 
 # Lifecycle hooks run with almost no environment. Rex terminals need the one
 # sbx gives the sandbox's own processes and `sbx exec` sessions: the network
@@ -97,5 +93,5 @@ else
   for var in "${sandbox_env[@]}"; do
     env_args+=(--env "$var")
   done
-  in_sandbox_env rex server start --extra-listen "http://0.0.0.0:$REX_PORT" --allow-anonymous "${env_args[@]}"
+  in_sandbox_env rex server start "${env_args[@]}"
 fi

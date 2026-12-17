@@ -34,6 +34,12 @@ if ! command -v certutil >/dev/null; then
   as_root apt-get install -y -qq --no-install-recommends libnss3-tools
 fi
 
+# prexy on the Mac reaches the Rex server's socket through `sbx exec NAME
+# socat` (script/sandbox connect). The base image has it; make sure.
+if ! command -v socat >/dev/null; then
+  as_root apt-get install -y -qq --no-install-recommends socat
+fi
+
 # Codex's system configuration (sandbox/codex.toml): no shared background
 # server, no self-updates. A link, so script/update carries later changes.
 codex_system_config=/etc/codex/config.toml

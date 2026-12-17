@@ -75,13 +75,6 @@ capabilities:
   - type: com.docker.sandbox/volume@1
     config: {path: /home/agent/.local/state/rex, size: 10g}
 
-  # The Rex server's HTTP listener. sbx publishes it on the Mac's loopback
-  # only; script/sandbox registers it with the Mac's Rex client.
-  - type: com.docker.sandbox/port@1
-    config:
-      name: rex
-      container: 7297
-
   # Credentials stay on the Mac: the sbx proxy adds them to matching requests
   # and the sandbox only sees placeholders. Bind them on the Mac with
   # `sbx secret set` (README.md). The entries mirror Docker's claude and codex

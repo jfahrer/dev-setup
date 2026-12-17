@@ -17,18 +17,17 @@ require_os() { :; }
 die() { echo "$*" >&2; exit 1; }
 info() { echo "$*"; }
 progress() { echo "$*"; }
-lsof() { return 1; }
+warn() { echo "$*" >&2; }
+launchctl() { echo "launchctl $*" >>"$HOME/calls"; }
 sbx() {
   echo "$*" >>"$HOME/calls"
   case "$1 $2" in
     "ls --json") cat "$HOME/inventory" ;;
     "volume ls") cat "$HOME/volumes" ;;
-    "port ls") echo "[{\"sandbox_port\":7297,\"host_port\":$(cat "$HOME/port")}]" ;;
-    "port publish") echo 47312 >"$HOME/port" ;;
     "exec dev")
       if [[ "$3" == bash ]]; then bash -c "$5"; fi ;;
     "stop dev" | "run --detach") ;;
-    "rm --force") echo 51111 >"$HOME/port" ;;
+    "rm --force") ;;
     "create --name")
       [[ ! -e "$HOME/fail-create" ]] || return 1
       echo '[{"name":"dev","status":"running"}]' >"$HOME/inventory" ;;
@@ -42,11 +41,15 @@ sandbox() {
   "$TEST_BASH" "$HOME/sandbox" "$@"
 }
 
+prexy="$HOME/.config/prexy/config.toml"
 echo '[]' >"$HOME/inventory"
-echo 47312 >"$HOME/port"
 echo '[{"path":"/home/agent/workspace","size":"200g"},{"path":"/home/agent/.codex","size":"10g"}]' >"$HOME/volumes"
 assert_status "create from a different branch" 0 sandbox create dev --ref custom --memory 16g
 assert_contains "create forwards options" "$(cat "$log")" "create --name dev --memory 16g --kit-arg ref=custom"
+assert_contains "add a prexy entry" "$(cat "$prexy")" 'listen = "~/.prexy/dev.sock"'
+assert_contains "prexy runs socat in the sandbox" "$(cat "$prexy")" '"sbx", "exec", "dev", "socat"'
+assert_contains "restart prexy" "$(cat "$log")" "launchctl kickstart -k"
+assert_not_contains "publish no port" "$(cat "$log")" "port "
 
 repo="$HOME/.dev-setup"
 git init -q -b main "$repo"
@@ -73,7 +76,8 @@ mv "$HOME/kept" "$HOME/volumes"
 assert_status "recreate a clean checkout" 0 sandbox recreate dev --yes
 assert_contains "remove only the named sandbox" "$(cat "$log")" "rm --force dev"
 assert_contains "same name, branch and repository" "$(cat "$log")" "create --name dev --kit-arg ref=main --kit-arg repo=$HOME/origin"
-assert_contains "restore the pinned port" "$(cat "$log")" "port publish dev 127.0.0.1:47312:7297"
+assert_eq "one prexy entry" 1 "$(grep -c '^\[\[upstream\]\]' "$prexy")"
+assert_not_contains "keep prexy running" "$(cat "$log")" "kickstart"
 assert_eq "only lists volumes" "volume ls --sandbox dev --json" "$(grep '^volume ' "$log")"
 touch "$HOME/fail-create"
 assert_status "propagate failed rebuild" 1 sandbox recreate dev --ref next --repo new --yes

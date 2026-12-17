@@ -10,10 +10,10 @@
 #       environment; then it is connected (below). Options after NAME
 #       go to `sbx create`, for example --memory 16g or --cpus 8.
 #   script/sandbox connect NAME
-#       Start the sandbox if needed, publish its Rex server on a fixed Mac
-#       loopback port (47300-47399; sbx keeps it across restarts), and print
-#       the address to add in the Rex app, once. Keep the app's Remote
-#       Control off (README: Docker sandboxes).
+#       Start the sandbox if needed, add it to prexy's configuration
+#       (~/.config/prexy/config.toml) unless it is there, and print the
+#       socket to add in the Rex app, once. Keep the app's Remote Control off
+#       (README: Docker sandboxes).
 #   script/sandbox update [NAME...]
 #       Run script/update inside each sandbox (default: every running one):
 #       fast-forward its dev-setup checkout and reconcile. Running Rex
@@ -24,22 +24,25 @@
 #       Remove the sandbox and create it again from the current kit, for
 #       changes to sandbox/kit.yaml or the base image. The kit's volumes
 #       (workspace, agent history, Rex sessions) are attached again, the Rex
-#       port stays, and the dev-setup branch stays unless --ref is given.
+#       host stays, and the dev-setup branch stays unless --ref is given.
 #       Everything else in the sandbox is rebuilt.
 #   script/sandbox rm NAME [--keep-volumes]
 #       Remove the sandbox (`sbx rm`, which asks first) and its volumes (sbx
-#       asks again). Remove its host in the Rex app by hand.
+#       asks again). Remove its host in the Rex app and its prexy entry by
+#       hand.
 #
 # --yes skips the confirmation before ending the programs in a sandbox.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 require_os macos
 
-REX_PORT=7297
-# Fixed Mac loopback ports for sandbox Rex servers. The kit's own publication
-# gets a new ephemeral port at every start, which would break the Rex host.
-PIN_FIRST=47300
-PIN_LAST=47399
+# prexy (installed by hand, a launchd agent named local.prexy) gives each
+# sandbox's Rex server a Unix socket on the Mac, ~/.prexy/NAME.sock, and
+# connects it with `sbx exec NAME socat` to the server's own socket. Nothing
+# is published on a port.
+PREXY_CONFIG="$HOME/.config/prexy/config.toml"
+PREXY_SERVICE="gui/$(id -u)/local.prexy"
+SANDBOX_REX_SOCKET=/run/user/1000/rex/server.sock
 
 # sbx builds a kit from a local directory with the Docker CLI when one is
 # installed, which needs a running Docker engine and buildx; build it in sbx's
@@ -58,32 +61,35 @@ sandbox_status() {
   jq -er --arg name "$1" '.[] | select(.name == $name) | .status' <<<"$2"
 }
 
-# The pinned Mac port of sandbox NAME's Rex server, if it has one.
-pinned_port() {
-  sbx port ls "$1" --json |
-    jq -r --argjson port "$REX_PORT" --argjson first "$PIN_FIRST" --argjson last "$PIN_LAST" \
-      'map(select(.sandbox_port == $port and .host_port >= $first and .host_port <= $last))[0].host_port // empty'
-}
-
-# Publish sandbox NAME's Rex server on the first pin port that no sandbox uses
-# and nothing on the Mac listens on; prints it.
-pin_port() {
-  local name="$1" used port
-  used="$(jq -r '.[].ports[]?.host_port' <<<"$2")"
-  for ((port = PIN_FIRST; port <= PIN_LAST; port++)); do
-    grep -qx "$port" <<<"$used" && continue
-    lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 && continue
-    sbx port publish "$name" "127.0.0.1:$port:$REX_PORT" >/dev/null
-    echo "$port"
+# Add sandbox NAME to prexy's configuration unless it has an entry with its
+# socket, and restart prexy, which reads it only at start. Restarting drops
+# the Rex app's open connections to every sandbox; the app reconnects.
+add_prexy_entry() {
+  # prexy expands the tilde.
+  # shellcheck disable=SC2088
+  local name="$1" listen="~/.prexy/$1.sock" separator=""
+  if grep -qF "listen = \"$listen\"" "$PREXY_CONFIG" 2>/dev/null; then
     return
-  done
-  die "no free port in $PIN_FIRST-$PIN_LAST for sandbox $name's Rex server."
-}
-
-# The Mac's port PORT, published for sandbox NAME's Rex server; prints it.
-publish_port() {
-  sbx port publish "$1" "127.0.0.1:$2:$REX_PORT" >/dev/null
-  echo "$2"
+  fi
+  progress "Adding sandbox $name to $PREXY_CONFIG"
+  mkdir -p "${PREXY_CONFIG%/*}"
+  [[ ! -s "$PREXY_CONFIG" ]] || separator=$'\n'
+  {
+    printf '%s' "$separator"
+    cat <<TOML
+[[upstream]]
+name = "${name^}"
+listen = "$listen"
+command = ["sbx", "exec", "$name", "socat", "STDIO", "UNIX-CONNECT:$SANDBOX_REX_SOCKET"]
+permissions = ["session.select"]
+TOML
+  } >>"$PREXY_CONFIG"
+  if launchctl print "$PREXY_SERVICE" >/dev/null 2>&1; then
+    progress "Restarting prexy"
+    launchctl kickstart -k "$PREXY_SERVICE"
+  else
+    warn "prexy is not running ($PREXY_SERVICE); start it to reach $name from the Rex app."
+  fi
 }
 
 # The volumes sbx keeps for sandbox NAME, as "PATH SIZE" lines.
@@ -115,23 +121,14 @@ confirm() {
   [[ "$answer" == [yY]* ]] || die "cancelled."
 }
 
-# cmd_connect NAME [PORT]: PORT is the Mac port to keep, when it is free.
 cmd_connect() {
-  local name="${1:-}" port inventory
+  local name="${1:-}"
   [[ -n "$name" ]] || usage
-  inventory="$(sbx ls --json)"
-  start_sandbox "$name" "$inventory"
+  start_sandbox "$name" "$(sbx ls --json)"
+  add_prexy_entry "$name"
 
-  sbx port ls "$name" --json | jq -e --argjson port "$REX_PORT" 'any(.[]; .sandbox_port == $port)' >/dev/null ||
-    die "sandbox $name publishes no port for Rex ($REX_PORT); was it created from this kit?"
-  port="$(pinned_port "$name")"
-  if [[ -z "$port" && -n "${2:-}" ]] && ! lsof -nP -iTCP:"$2" -sTCP:LISTEN >/dev/null 2>&1; then
-    port="$(publish_port "$name" "$2")"
-  fi
-  [[ -n "$port" ]] || port="$(pin_port "$name" "$inventory")"
-
-  info "Sandbox $name's Rex server: http://127.0.0.1:$port"
-  info "In the Rex app, add it once (Add Remote Host...); the port stays the same across restarts."
+  info "Sandbox $name's Rex server: $HOME/.prexy/$name.sock"
+  info "In the Rex app, add it once (Add Remote Host...) with that path as the server."
 }
 
 cmd_update() {
@@ -156,7 +153,7 @@ cmd_update() {
 }
 
 cmd_create() {
-  local action="$1" name="${2:-}" yes=false ref="" repo="" port="" args=() inventory volumes
+  local action="$1" name="${2:-}" yes=false ref="" repo="" args=() inventory volumes
   [[ -n "$name" && "$name" != -* ]] || usage
   shift 2
   while (($# > 0)); do
@@ -185,7 +182,6 @@ cmd_create() {
       die "Cannot verify that $name has a clean dev-setup checkout with all commits pushed."
     [[ -n "$ref" ]] || ref="$(in_sandbox "$name" 'git -C ~/.dev-setup symbolic-ref --short HEAD')"
     [[ -n "$repo" ]] || repo="$(in_sandbox "$name" 'git -C ~/.dev-setup remote get-url origin')"
-    port="$(pinned_port "$name")"
 
     info "Recreating $name from $repo ($ref). These volumes are kept:"
     printf '%s\n' "$volumes" | sed 's/^/  /'
@@ -202,7 +198,7 @@ cmd_create() {
   [[ -z "$repo" ]] || args+=(--kit-arg "repo=$repo")
   progress "Creating sandbox $name (provisioning takes a few minutes)"
   sbx create --name "$name" "${args[@]}" "$DEV_SETUP_ROOT/sandbox"
-  cmd_connect "$name" "$port"
+  cmd_connect "$name"
 }
 
 cmd_rm() {
@@ -220,7 +216,7 @@ cmd_rm() {
   if sandbox_status "$name" "$inventory" >/dev/null; then
     exit 1
   fi
-  info "Remove its host in the Rex app by hand."
+  info "Remove its host in the Rex app, and its entry in $PREXY_CONFIG, by hand."
   mapfile -t volumes < <(sbx volume ls --sandbox "$name" --json | jq -r '.[].name')
   ((${#volumes[@]} > 0)) || return 0
   if [[ "$keep" == true ]]; then

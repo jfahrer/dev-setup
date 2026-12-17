@@ -74,7 +74,7 @@ is mounted: repositories are cloned inside, under `~/workspace`.
 
 ```sh
 script/sandbox create dev     # in a terminal: sbx asks to approve credentials
-script/sandbox connect dev    # start it if stopped; print its Rex address
+script/sandbox connect dev    # start it if stopped; print its Rex socket
 script/sandbox update [dev]   # script/update inside it (default: every running sandbox)
 sbx stop dev                  # stop; Rex restores the sessions at the next start
 script/sandbox recreate dev   # rebuild from the current kit, keeping its volumes
@@ -93,10 +93,14 @@ It takes about four minutes.
 
 **Start.** The startup hook runs `sandbox/startup`, which includes the
 managed Git configuration in sbx's own `~/.gitconfig` (after sbx's settings,
-so the managed ones win) and starts the Rex server. It listens, without authentication, on port 7297, which sbx
-publishes only on the Mac's loopback interface. `script/sandbox connect` pins
-that to a fixed port (47300-47399, kept across restarts) and prints the
-address to add in the Rex app, once.
+so the managed ones win) and starts the Rex server. It listens only on its
+Unix socket in the sandbox: no TCP port, no anonymous access. The Mac reaches
+it through prexy (installed by hand, launchd agent `local.prexy`,
+configuration in `~/.config/prexy/config.toml`), which serves
+`~/.prexy/NAME.sock` and connects it with `sbx exec NAME socat` to the
+sandbox's socket. `script/sandbox connect` adds
+the sandbox to prexy's configuration if it is missing (restarting prexy) and
+prints the socket path to add as the server in the Rex app, once.
 
 **Volumes.** `~/workspace`, `~/.claude`, `~/.codex` and `~/.local/state/rex`
 (the Rex server's identity and saved sessions) are kit volumes: sbx keeps
@@ -125,7 +129,7 @@ sessions in fresh shells. See [resuming work](#resuming-work).
 **Recreate** replaces the sandbox under the same name and keeps its volumes,
 even if the new build fails. It checks for retained volumes, a clean dev-setup
 checkout and an upstream containing the local commits. It reuses the branch,
-repository and Rex port when available. **Files outside the volumes are lost.**
+repository and Rex host. **Files outside the volumes are lost.**
 Copy them first with `sbx cp NAME:/home/agent/PATH .`. If the kit changes a
 volume's size or path, restore the compatible kit settings before retrying.
 
