@@ -4,7 +4,6 @@
 # agents are managed by mise (dotfiles/config/mise/config.toml) instead.
 
 tap "docker/tap"
-tap "jundot/omlx"
 
 brew "bash"
 brew "bash-completion"
@@ -27,7 +26,6 @@ brew "mas"
 brew "mise"
 brew "moreutils"
 brew "nmap"
-brew "jundot/omlx/omlx"
 brew "p7zip"
 brew "rcm"
 brew "tldr"
