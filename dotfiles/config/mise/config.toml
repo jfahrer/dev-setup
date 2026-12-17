@@ -29,7 +29,7 @@ difftastic = "latest"
 # Coding agents and review tooling
 claude = "latest"
 "aqua:openai/codex" = "latest"
-opencode = "latest"
+opencode = { version = "latest", version_prefix = "v" }
 "github:DeepanshuMishraa/leaf" = "latest"
 # Leaf's browser. The repository also tags pixel-v* and electron-v* releases,
 # so only plain v* tags count as versions. The postinstall step adjusts its
