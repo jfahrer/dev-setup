@@ -33,6 +33,8 @@ See [Rex configuration](dotfiles/config/rex/init.lua).
 | `Cmd-Enter` | Split down, or right if the pane is very wide |
 | `Cmd-i` / `Cmd-o` | Split down / right |
 | `Cmd-Shift-o` | Rotate the split |
+| `Cmd-r` | Rename the tab |
+| `Cmd-Shift-r` (`Cmd-R`) | Rename the session |
 | `Cmd-Shift-i` | Open or focus the runner |
 | `Cmd-'` | Zoom the runner or return to the previous pane |
 | `Ctrl-h/j/k/l` | Move focus across Neovim windows and Rex panes |

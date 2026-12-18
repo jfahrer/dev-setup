@@ -62,6 +62,8 @@ rex.bind("ctrl+space>ctrl+l", "tab_last_in_session")
 --   cmd+shift+i       open the runner (a shell along the bottom of the tab) or focus it
 --   cmd+o             split right
 --   cmd+shift+o       rotate the split (stacked <-> side by side)
+--   cmd+r             rename the tab
+--   cmd+shift+r       rename the session
 --   cmd+'             runner, zoomed; from the zoomed runner, back to the previous pane
 --   ctrl+h/j/k/l      focus (with memory, no wrapping; passes through to nvim)
 --   cmd+shift+h/j/k/l move the pane
@@ -103,6 +105,9 @@ rex.action({
 	end,
 })
 rex.bind("cmd+shift+o", "pane_rotate")
+
+rex.bind("cmd+r", "client.tab.rename")
+rex.bind("cmd+shift+r", "session.rename")
 
 rex.bind("cmd+'", "runner_toggle")
 
@@ -211,17 +216,20 @@ rex.bind("cmd+[", "session.previous")
 rex.bind("cmd+]", "session.next")
 
 -- Neovim after a Rex or sandbox restart. Neovim reports nothing, so Rex detects it
--- in the foreground (`nvim`, or `nvim` with one argument such as a file or `.`) and
--- runs `run` in its place, in the directory it ran in. LazyVim's persistence.nvim
--- saves the session for that directory on exit, also on the SIGHUP a restart
--- sends; `run` loads it. Two Neovims in one directory share that session.
-for name, command in pairs({ nvim = { "nvim" }, ["nvim-arg"] = { "nvim", rex.match.any } }) do
-	rex.set("resume.trust." .. name, {
-		command = command,
-		detect = true,
-		run = { "nvim", "+lua require('persistence').load()" },
-	})
-end
+-- in the foreground. With no arguments, use `run` to load LazyVim's persistence
+-- session for that directory. With a file path, trust only paths under the home
+-- directory and let Rex replay the original command so the path is preserved.
+-- Persistence saves on exit, also on the SIGHUP a restart sends. Two Neovims in one
+-- directory share that session.
+rex.set("resume.trust.nvim", {
+	command = { "nvim" },
+	detect = true,
+	run = { "nvim", "+lua require('persistence').load()" },
+})
+rex.set("resume.trust.nvim-arg", {
+	command = { "nvim", rex.match.under("~") },
+	detect = true,
+})
 
 -- Codex after a Rex or sandbox restart. Once a chat is saved, Codex reports
 -- `<its real path> resume <uuid>`, but Rex 1.0.1 checks a reported path only
