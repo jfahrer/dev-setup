@@ -4,13 +4,16 @@ window_prefix: "wm-{project}/"
 mode: session
 nerdfont: true
 
+projects:
+  "~/workspace/coco": projects/coco.yaml
+
 files:
   copy:
     - mise.local.toml
 
 agent: claude
 windows:
-  - name: Claude
+  - name: Agent
     panes:
       - command: <agent>
         focus: true
