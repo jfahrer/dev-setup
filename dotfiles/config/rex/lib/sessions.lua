@@ -7,7 +7,7 @@ local T = "com.superlogical.terminal"
 -- The directories in ~/workspace, ~/co (work machines) and ~ on the session's
 -- server, as picker items
 -- ({ id = absolute path, title = path shown with ~ }). The worktrees in a
--- <repo>.worktrees directory (git wt) are listed in its place. lost+found,
+-- <repo>.worktrees directory (Workmux) are listed in its place. lost+found,
 -- which a sandbox's workspace volume has, is left out. A directory that doesn't
 -- exist on the server is skipped.
 local function dir_items(S, ctx)
@@ -55,7 +55,7 @@ local function dir_items(S, ctx)
 end
 
 -- The session name for dir: its basename (dots included), or <repo>/<branch> for a
--- worktree in <repo>.worktrees (git wt).
+-- worktree in <repo>.worktrees (Workmux).
 function M.session_name(dir)
 	dir = dir:gsub("/+$", "")
 	local parent, base = dir:match("^(.*)/([^/]+)$")

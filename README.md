@@ -179,7 +179,7 @@ on the Mac.
 
 One persistent sandbox per project (or the Mac), one Git worktree per task,
 one Rex session per worktree. [Workmux](https://workmux.dev/guide/rex/)
-creates the worktree and its session; `git wt` creates just the worktree.
+creates the worktree and its session.
 
 ```
 ~/workspace/app                  # main checkout
@@ -198,9 +198,6 @@ workmux add feat/y            # Agent, Editor and Shell
 workmux close feat-y          # end the session, keep the worktree and branch
 workmux open feat-y           # reopen using the directory name
 ```
-
-For a worktree alone, `git wt` checks out an existing branch or creates it
-from the current HEAD and copies an untracked `mise.local.toml`.
 
 **Layouts.** The [defaults](dotfiles/config/workmux/config.yaml) copy
 `mise.local.toml` when present and open Claude, Neovim and a shell. Its
