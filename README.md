@@ -178,8 +178,8 @@ on the Mac.
 ## Tasks, worktrees, agents and reviews
 
 One persistent sandbox per project (or the Mac), one Git worktree per task,
-one Rex session per worktree. Use `workspace` to set up a session or
-`git wt` to create just the worktree.
+one Rex session per worktree. [Workmux](https://workmux.dev/guide/rex/)
+creates the worktree and its session; `git wt` creates just the worktree.
 
 ```
 ~/workspace/app                  # main checkout
@@ -187,43 +187,30 @@ one Rex session per worktree. Use `workspace` to set up a session or
 ~/workspace/app.worktrees/feat-y # branch feat/y (a / becomes -)
 ```
 
-**Start.** Open a fresh Rex session on the desired host and run one of
-these commands in its initial Bash shell.
+**Start.** Run Workmux inside a Rex terminal in the repository, on the Mac or
+in a sandbox. Keep Remote Control off. Each worktree gets its own Rex session
+prefixed with `wm-`; use `Cmd-K` to select it, e.g. `wm-app/feat-y`. The
+launching shell stays where it was.
 
 ```sh
-workspace                          # current checkout
-workspace feat/y                   # create or reuse a worktree
-workspace --project app feat/y     # select ~/workspace/app explicitly
+workmux add feat/y --dry-run  # preview the path, session and setup
+workmux add feat/y            # Agent, Editor and Shell
+workmux close feat-y          # end the session, keep the worktree and branch
+workmux open feat-y           # reopen using the directory name
 ```
 
-Outside a checkout, `workspace` uses the only project under `~/workspace`.
-If there are several, use `--project`. For a new worktree, `git wt` checks
-out an existing branch or creates it from the current HEAD and copies an
-untracked `mise.local.toml`. The project setup runs in the new worktree.
-If setup fails, fix the problem and repeat the command to retry there.
+For a worktree alone, `git wt` checks out an existing branch or creates it
+from the current HEAD and copies an untracked `mise.local.toml`.
 
-The launcher renames the current session (e.g. `app/feat-y`), opens its
-tabs and focuses the target tab's primary pane. The original shell becomes
-the Shell tab and changes to the worktree. Repeating the command leaves an
-open workspace alone. Use `Cmd-K` to return to one in another session.
+**Layouts.** The [defaults](dotfiles/config/workmux/config.yaml) copy
+`mise.local.toml` when present and open Claude, Neovim and a shell. Its
+`projects:` map selects a personal layout by main checkout. For
+[Coco](dotfiles/config/workmux/projects/coco.yaml), creating the worktree runs
+`mise exec -- bin/setup --skip-server` before opening Codex, Editor, Server
+(with jobs on the right), Console and Shell.
 
-Each tab and split starts an interactive shell in the worktree. When a
-program exits or you stop it with Ctrl-C, the pane stays open with its
-output. Press Up and Enter to run the command again.
-
-**Personal layouts.** [Defaults](dotfiles/config/workspace/default.sh)
-open Claude, Neovim and a shell. In
-`dotfiles/config/workspace/projects/<main checkout name>.sh`, override
-either `setup` (once per new worktree) or `workspace` (layout), or both.
-See [Coco](dotfiles/config/workspace/projects/coco.sh) for a project that
-calls its own setup and development scripts.
-
-- `tab "Editor" nvim` names the tab and starts a command. Omit the command
-  for a shell. `tab "Shell"` places the original shell, otherwise it goes last.
-- `split right 40 bin/jobs` gives the new pane 40% of the primary pane in
-  the latest tab. Directions are `left`, `right`, `above` and `below`.
-- `target "Editor"` chooses the opening tab by name. Omit it to open the
-  first tab. A missing name also falls back to the first tab with a warning.
+Open each worktree in one session only. Separate sessions for the same
+worktree share files, and removing that worktree affects both.
 
 **Review plans.** Leaf's hooks open Claude Code's plan (when it asks to exit
 plan mode) in a Leaf pane beside the agent: `c` comments a line, `V` a
@@ -241,40 +228,11 @@ server in the same machine. Agents drive it through its `terminal-browser`
 skill. In a sandbox it runs headless and only reaches the hosts its network
 policy allows; any other host shows sbx's "Approval required" page.
 
-**Finish.** Merge or push as usual, then `git worktree remove
-~/workspace/app.worktrees/fix-x`, `git branch -d fix-x` and `rex kill
-app/fix-x`.
+**Finish.** Merge or push as usual, then `workmux remove feat-y` to remove
+the worktree, its session and the branch (`--keep-branch` keeps the branch).
 
 Worktrees in one sandbox are for organization only: every agent there can
 read and change all of them.
-
-### Trying Workmux alongside workspace
-
-Run [Workmux](https://workmux.dev/guide/rex/) inside a Rex terminal in the
-repository on the Mac or in a sandbox. It uses the same worktree directories
-as `git wt` and creates separate Rex sessions prefixed with `wm-`. Keep
-Remote Control off and use `Cmd-K` to select the session, e.g.
-`wm-app/try-workmux`. The launching shell stays where it was.
-
-```sh
-workmux add try/workmux --dry-run  # preview the path, session and setup
-workmux add try/workmux            # Claude, Editor and Shell
-workmux close try-workmux          # end the session, keep the worktree and branch
-workmux open try-workmux           # reopen using the directory name
-```
-
-The [defaults](dotfiles/config/workmux/config.yaml) copy `mise.local.toml`
-when present. To try the [Coco layout](dotfiles/config/workmux/projects/coco.yaml)
-from Coco, pass the personal config to both `add` and `open`. Creating the
-worktree runs `mise exec -- bin/setup --skip-server` before opening Codex,
-Editor, Server (with jobs on the right), Console and Shell.
-
-```sh
-workmux add try/coco --config ~/.config/workmux/projects/coco.yaml
-```
-
-Use one launcher per branch. Separate sessions for the same worktree share
-files, and removing that worktree affects both.
 
 ### Resuming work
 
@@ -390,7 +348,6 @@ Go is project-specific. Run `mise use go@VERSION` in a project that needs it.
 
 ```sh
 test/run              # lint, dotfiles, shell, scripts and mock sandbox tests
-test/run workspace    # real layouts on a temporary Rex server (needs rex)
 test/run linux        # full bootstrap in a clean ubuntu:24.04 container (needs Docker)
 ```
 

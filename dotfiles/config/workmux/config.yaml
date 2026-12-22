@@ -1,4 +1,4 @@
-# Share git wt's directory layout, but give Workmux its own Rex sessions.
+# Share git wt's directory layout; each worktree gets its own Rex session.
 worktree_dir: "../{project}.worktrees"
 window_prefix: "wm-{project}/"
 mode: session

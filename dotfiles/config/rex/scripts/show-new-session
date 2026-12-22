@@ -4,7 +4,7 @@
 # (session.select looks on the Mac's server only), but it shows a session it
 # creates itself with New Session, on the current host. cmd+j asks for one and
 # this helper waits for it, puts a shell in DIR in it and names it NAME.
-# The app keeps showing the window it opened (see config/workspace/backends/rex.sh),
+# The app keeps showing the window it opened,
 # so the new shell is swapped into that window rather than shown in one of its own.
 #
 # Usage: show-new-session HOST NAME DIR KNOWN_SESSION_ID...

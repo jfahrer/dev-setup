@@ -10,7 +10,6 @@
 #   shell     Bash startup in every execution context
 #   scripts   trusted PATH, script/update safety
 #   sandbox   sandbox lifecycle with a fake sbx and a temporary Git remote
-#   workspace workspace launcher in an isolated Rex server (needs rex)
 #   linux     full bootstrap twice in a clean Ubuntu container (needs Docker)
 #
 # Interactive and privileged macOS provisioning (macos/bootstrap, security,
@@ -35,7 +34,7 @@ for suite in "${suites[@]}"; do
     sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
-  lint | dotfiles | shell | scripts | sandbox | workspace | linux) ;;
+  lint | dotfiles | shell | scripts | sandbox | linux) ;;
   *)
     printf 'unknown suite: %s\n' "$suite" >&2
     exit 2

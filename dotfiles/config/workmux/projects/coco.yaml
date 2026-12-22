@@ -1,4 +1,4 @@
-# Pass --config ~/.config/workmux/projects/coco.yaml to add and open.
+# Selected for ~/workspace/coco by projects: in ../config.yaml.
 post_create:
   - mise exec -- bin/setup --skip-server
 
