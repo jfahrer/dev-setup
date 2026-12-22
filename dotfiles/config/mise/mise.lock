@@ -374,24 +374,24 @@ url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellche
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569010"
 
 [[tools.workmux]]
-version = "0.1.286"
+version = "0.1.290"
 backend = "github:raine/workmux"
 specifiers = ["latest"]
 
 [tools.workmux."platforms.linux-arm64"]
-checksum = "sha256:cfb38acc1e4c9f419008a0ddf66133c53e655e57caac10d54e244492f81b17e5"
+checksum = "sha256:7d719fd259c5e711ea91ac28b9827621aa9ba4bbbe9392542cfa639fd9b2ec90"
 checksum_source = "mise-versions"
-url = "https://github.com/raine/workmux/releases/download/v0.1.286/workmux-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/raine/workmux/releases/assets/819378222"
+url = "https://github.com/raine/workmux/releases/download/v0.1.290/workmux-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/raine/workmux/releases/assets/918124812"
 
 [tools.workmux."platforms.linux-x64"]
-checksum = "sha256:6a71b06c65b90069eaaac55927ab9f65f3709bf339cfe05a9df60ee3a476940f"
+checksum = "sha256:c6fc3a99ec8993674efb472c3cc7bb36d5da6ab768de0d91a838800100110a4d"
 checksum_source = "mise-versions"
-url = "https://github.com/raine/workmux/releases/download/v0.1.286/workmux-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/raine/workmux/releases/assets/819378221"
+url = "https://github.com/raine/workmux/releases/download/v0.1.290/workmux-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/raine/workmux/releases/assets/918124794"
 
 [tools.workmux."platforms.macos-arm64"]
-checksum = "sha256:8addb1ee318ab03c857bcecb95cb6dc2144e6e166de63bb79ceedbf800f17487"
+checksum = "sha256:51da199388152a35702504832964775cd040e10a44d24008412e1a5eaf55c7d7"
 checksum_source = "mise-versions"
-url = "https://github.com/raine/workmux/releases/download/v0.1.286/workmux-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/raine/workmux/releases/assets/819378220"
+url = "https://github.com/raine/workmux/releases/download/v0.1.290/workmux-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/raine/workmux/releases/assets/918124801"
