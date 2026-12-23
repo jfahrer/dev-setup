@@ -11,7 +11,7 @@
 #   packages  missing Homebrew (macOS) or apt (Linux) packages
 #   dotfiles  rcm links; reports conflicts and removes stale links
 #   mise      the locked mise toolchain
-#   agents    Rex's and Leaf's own integrations for Claude Code and Codex
+#   agents    Rex's, Leaf's and Workmux's own integrations for the agents
 #   services  sbx settings (macOS)
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"

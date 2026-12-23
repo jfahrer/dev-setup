@@ -5,11 +5,11 @@
 # again by hand.
 #
 # Adds the sandbox rcm tag, runs the ordinary Linux bootstrap
-# (script/bootstrap, which also sets up Rex's and Leaf's agent integrations
-# and installs Neovim's plugins). It does not start services: the install hook
-# runs before the sandbox has its runtime environment (credentials, sandbox
-# identity), so the kit's startup hook runs sandbox/startup afterwards, on
-# every start.
+# (script/bootstrap, which also sets up Rex's, Leaf's and Workmux's agent
+# integrations and installs Neovim's plugins). It does not start services: the
+# install hook runs before the sandbox has its runtime environment
+# (credentials, sandbox identity), so the kit's startup hook runs
+# sandbox/startup afterwards, on every start.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../script/lib/common.sh"
 require_os linux

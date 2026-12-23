@@ -65,7 +65,7 @@ check "mise.lock linked into the repository" mise_lockfile_linked
 check "every locked tool installed" mise_in_sync
 
 progress "Agents"
-check "Rex and Leaf integrations for Claude Code and Codex" agents_in_sync
+check "Rex, Leaf and Workmux integrations for the agents" agents_in_sync
 
 progress "Shell"
 check "login shell starts without errors" shell_starts_cleanly

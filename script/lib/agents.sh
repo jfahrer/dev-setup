@@ -1,5 +1,5 @@
-# Agent integrations that Rex and Leaf install themselves, rerun on every
-# reconcile so they follow the locked tool versions:
+# Agent integrations that Rex, Leaf and Workmux install themselves, rerun on
+# every reconcile so they follow the locked tool versions:
 #
 # - Rex's skill and session hooks for Claude Code and Codex (agents know they
 #   run in Rex, report their status, and can be resumed). Agents don't rename
@@ -9,13 +9,17 @@
 # - Leaf's Rex plugin (command palette actions), written outside this
 #   repository and loaded by dotfiles/config/rex/init.lua;
 # - terminal-browser's agent skill (Leaf's browser), linked into the agents'
-#   skill directories.
+#   skill directories;
+# - Workmux's status-tracking hooks and skills (merge, worktree, coordinator,
+#   ...) for the agents it finds. Its skills ship inside the binary, so the
+#   rerun after an upgrade refreshes them.
 #
 # The files they write (~/.claude/settings.json, ~/.codex/hooks.json, skills in
 # ~/.claude/skills, ~/.codex/skills and ~/.agents/skills; terminal-browser also
 # turns on terminal images in VS Code-style editors' settings.json, where
-# installed) are machine-local; the tools only change what they manage and
-# leave everything else in those files alone.
+# installed; Workmux also writes OpenCode's and pi's config) are machine-local;
+# the tools only change what they manage and leave everything else in those
+# files alone.
 # Leaf's hooks name the versioned Leaf binary, so `leaf agent setup` runs again
 # after an upgrade (Codex then asks to trust its changed hook once).
 # shellcheck shell=bash
@@ -90,6 +94,7 @@ agents_apply() {
   fi
 
   agents_terminal_browser_apply
+  agents_workmux_apply
 
   leaf="$(run_mise which leaf 2>/dev/null)" || {
     warn "leaf is not installed (mise); skipping Leaf's agent setup."
@@ -106,6 +111,27 @@ agents_apply() {
     agents_run env REX_CONFIG="$(agents_leaf_rex_dir)/init.lua" "$leaf" rex install >/dev/null ||
       warn "leaf rex install failed; Leaf's Rex palette actions are missing."
   fi
+}
+
+# `workmux setup --yes` is idempotent and reports what is already current. It
+# also replaces locally modified copies of its bundled skills.
+agents_workmux_apply() {
+  local workmux
+  workmux="$(run_mise which workmux 2>/dev/null)" || {
+    warn "workmux is not installed (mise); skipping Workmux's agent setup."
+    return 0
+  }
+  if agents_run "$workmux" setup --yes >/dev/null; then
+    info "Workmux's agent hooks and skills are current"
+  else
+    warn "workmux setup failed; Workmux's agent status and skills may be missing."
+  fi
+}
+
+# Workmux has no dry run: check for its Claude Code hook and skill.
+agents_workmux_current() {
+  [[ -s "$HOME/.claude/skills/workmux/SKILL.md" ]] &&
+    grep -qF 'workmux set-window-status' "$HOME/.claude/settings.json" 2>/dev/null
 }
 
 # Leaf's Rex plugin was installed by this Leaf: the loader it writes next to
@@ -130,6 +156,10 @@ agents_in_sync() {
   fi
   if command -v rex >/dev/null 2>&1 && [[ ! -s "$HOME/.claude/skills/rex/SKILL.md" ]]; then
     info "  Rex skill not installed for Claude Code" >&2
+    ok=1
+  fi
+  if run_mise which workmux >/dev/null 2>&1 && ! agents_workmux_current; then
+    info "  Workmux's hooks or skill not installed for Claude Code" >&2
     ok=1
   fi
   if leaf="$(run_mise which leaf 2>/dev/null)"; then

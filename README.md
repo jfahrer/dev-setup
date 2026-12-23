@@ -250,7 +250,8 @@ upgrade, and Codex asks once to trust the changed hook with `/hooks`), and
 `leaf rex install` (Leaf's command palette actions, loaded by
 `dotfiles/config/rex/init.lua`), and terminal-browser's own setup (its
 agent skill, linked at the versioned install path, so it runs again after an
-upgrade). They write machine-local files and change only their own entries.
+upgrade), and `workmux setup --yes` (status-tracking hooks for Claude Code, Codex,
+OpenCode and pi, and its skills, bundled in the binary, for all but Codex). They write machine-local files and change only their own entries.
 
 ## Everyday changes
 
