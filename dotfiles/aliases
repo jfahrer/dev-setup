@@ -21,6 +21,10 @@ alias ci="gh pr checks"
 alias pr="gh pr create -B main --draft"
 alias dod="docker container run --rm -it -v \$(pwd):/\$(pwd) -w \$(pwd)"
 
+alias wm="workmux"
+alias wma="workmux add"
+alias wmm="workmux merge"
+
 # Bundler / rails
 alias b="bundle"
 alias be="bundle exec"
