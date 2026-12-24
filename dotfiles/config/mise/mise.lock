@@ -71,6 +71,32 @@ checksum_source = "mise-versions"
 url = "https://github.com/anthropics/claude-code/releases/download/v2.1.346/claude-darwin-arm64.tar.gz"
 url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/866309543"
 
+[[tools.cloc]]
+version = "2.12"
+backend = "github:AlDanial/cloc"
+specifiers = ["latest"]
+
+[tools.cloc.options]
+asset_pattern = "cloc-{{ version }}.pl"
+
+[tools.cloc."platforms.linux-arm64"]
+checksum = "sha256:621592d34f835ef178115a1643f15ebc8e73ec1d47b5484c46376fc15b78f03e"
+checksum_source = "mise-versions"
+url = "https://github.com/AlDanial/cloc/releases/download/v2.12/cloc-2.12.pl"
+url_api = "https://api.github.com/repos/AlDanial/cloc/releases/assets/742367356"
+
+[tools.cloc."platforms.linux-x64"]
+checksum = "sha256:621592d34f835ef178115a1643f15ebc8e73ec1d47b5484c46376fc15b78f03e"
+checksum_source = "mise-versions"
+url = "https://github.com/AlDanial/cloc/releases/download/v2.12/cloc-2.12.pl"
+url_api = "https://api.github.com/repos/AlDanial/cloc/releases/assets/742367356"
+
+[tools.cloc."platforms.macos-arm64"]
+checksum = "sha256:621592d34f835ef178115a1643f15ebc8e73ec1d47b5484c46376fc15b78f03e"
+checksum_source = "mise-versions"
+url = "https://github.com/AlDanial/cloc/releases/download/v2.12/cloc-2.12.pl"
+url_api = "https://api.github.com/repos/AlDanial/cloc/releases/assets/742367356"
+
 [[tools.difftastic]]
 version = "0.72.0"
 backend = "aqua:Wilfred/difftastic"

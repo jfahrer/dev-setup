@@ -330,7 +330,7 @@ Night. Configure Codex and opencode independently.
 
 | Source | Responsible for | Defined in |
 | --- | --- | --- |
-| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, Claude Code, Codex, opencode, Leaf, terminal-browser; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
+| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, cloc, Claude Code, Codex, opencode, Leaf, terminal-browser; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
 | Homebrew | macOS applications and utilities, the shell foundation, Docker/sbx/Rex on the host, mise and rcm | `macos/Brewfile` |
 | apt | Linux foundation: Bash, Git, certificates, libraries, build dependencies | `linux/packages.txt` |
 | Vendor apt repositories | mise and the Rex server on Linux | `linux/bootstrap` |

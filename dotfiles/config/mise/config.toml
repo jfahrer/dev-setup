@@ -25,6 +25,7 @@ workmux = "latest"
 jq = "latest"
 shellcheck = "latest"
 difftastic = "latest"
+cloc = "latest"
 
 # Coding agents and review tooling
 claude = "latest"
