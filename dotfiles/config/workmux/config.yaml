@@ -13,11 +13,8 @@ files:
 
 agent: claude
 windows:
-  - name: Agent
-    panes:
+  - panes:
       - command: <agent>
         focus: true
-  - name: Editor
-    panes:
+  - panes:
       - command: nvim
-  - name: Shell
