@@ -1,7 +1,8 @@
 #!/bin/bash
 # Apply the environment described by this checkout, without pulling changes.
 # Idempotent: a second run changes nothing. It never overwrites files that rcm
-# does not manage, never upgrades installed packages, never applies
+# does not manage (the agents step only merges its own keys into the agents'
+# settings), never upgrades installed packages, never applies
 # machine-level settings (see script/bootstrap), and never restarts Rex
 # sessions or agents.
 #
@@ -11,7 +12,8 @@
 #   packages  missing Homebrew (macOS) or apt (Linux) packages
 #   dotfiles  rcm links; reports conflicts and removes stale links
 #   mise      the locked mise toolchain
-#   agents    Rex's, Leaf's and Workmux's own integrations for the agents
+#   agents    agent settings (agents/), and Rex's, Leaf's and Workmux's own
+#             integrations for the agents
 #   services  sbx settings (macOS)
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"

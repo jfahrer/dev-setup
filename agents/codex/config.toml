@@ -1,0 +1,10 @@
+# Codex settings for every machine, merged into ~/.codex/config.toml by
+# `script/reconcile agents` (script/lib/agents.sh). Only bare top-level
+# `key = value` lines, each on one line: the merge replaces the matching line
+# in the root of the user's file, or adds it at the top, and leaves every
+# other line alone. Tables ([section]) are not supported here.
+
+# Auto-review: Codex asks for approval as usual (on-request), and a reviewer
+# agent answers eligible requests instead of you.
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"

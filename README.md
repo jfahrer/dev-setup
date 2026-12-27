@@ -253,6 +253,23 @@ agent skill, linked at the versioned install path, so it runs again after an
 upgrade), and `workmux setup --yes` (status-tracking hooks for Claude Code, Codex,
 OpenCode and pi, and its skills, bundled in the binary, for all but Codex). They write machine-local files and change only their own entries.
 
+**Agent settings.** The same step merges the settings this repository owns
+into the agents' user configuration, which the agents and the tools above
+also write, so it can't be a link:
+
+| File | Merged into | How |
+| --- | --- | --- |
+| `agents/claude/settings.json` | `~/.claude/settings.json` | Objects merge key by key; any other value, arrays included, is replaced |
+| `agents/codex/config.toml` | `~/.codex/config.toml` | Bare top-level `key = value` lines only: the matching line is replaced, a missing one added at the top |
+
+They hold Claude Code's `"attribution": false` (no co-author trailer or PR
+line) and Codex's Auto-review (`approval_policy = "on-request"`,
+`approvals_reviewer = "auto_review"`). A setting changed in the agent goes
+back to this repository's value at the next reconcile; remove a key here to
+manage it by hand. `script/verify` reports a file that lacks them. In
+sandboxes Codex also reads its system configuration (`sandbox/codex.toml`),
+below these settings.
+
 ## Everyday changes
 
 **Configuration** (dotfiles, Brewfile, `linux/packages.txt`, mise tools):
@@ -345,7 +362,7 @@ Go is project-specific. Run `mise use go@VERSION` in a project that needs it.
 ## Tests
 
 ```sh
-test/run              # lint, dotfiles, shell, scripts and mock sandbox tests
+test/run              # lint, dotfiles, shell, scripts, agents and mock sandbox tests
 test/run linux        # full bootstrap in a clean ubuntu:24.04 container (needs Docker)
 ```
 

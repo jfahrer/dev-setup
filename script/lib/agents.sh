@@ -22,6 +22,13 @@
 # files alone.
 # Leaf's hooks name the versioned Leaf binary, so `leaf agent setup` runs again
 # after an upgrade (Codex then asks to trust its changed hook once).
+#
+# The step also merges the agent settings this repository owns into the same
+# files: agents/claude/settings.json into ~/.claude/settings.json (objects key
+# by key, anything else replaced) and agents/codex/config.toml into
+# ~/.codex/config.toml (top-level keys). The agents and the tools above write
+# those files too, so they can't be links. A key set here wins over a change
+# made in the agent at the next reconcile; remove it here to manage it by hand.
 # shellcheck shell=bash
 
 agents_mise_shims() {
@@ -38,6 +45,124 @@ agents_leaf_rex_dir() {
 # the setup commands find the agents, and never start a Rex server.
 agents_run() {
   (cd "$HOME" && PATH="$(agents_mise_shims):$PATH" REX_AUTOSTART=0 "$@")
+}
+
+agents_claude_settings() {
+  printf '%s\n' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+}
+
+agents_codex_config() {
+  printf '%s\n' "${CODEX_HOME:-$HOME/.codex}/config.toml"
+}
+
+# Claude Code's settings already hold ours.
+agents_claude_settings_current() {
+  local file
+  file="$(agents_claude_settings)"
+  [[ -s "$file" ]] &&
+    agents_run jq -e --slurpfile ours "$DEV_SETUP_ROOT/agents/claude/settings.json" \
+      '. == (. * $ours[0])' "$file" >/dev/null 2>&1
+}
+
+agents_claude_settings_apply() {
+  local file merged
+  file="$(agents_claude_settings)"
+  if agents_claude_settings_current; then
+    info "Claude Code's settings are current"
+    return 0
+  fi
+  if [[ -s "$file" ]]; then
+    merged="$(agents_run jq --slurpfile ours "$DEV_SETUP_ROOT/agents/claude/settings.json" \
+      '. * $ours[0]' "$file")" || {
+      warn "$file is not valid JSON; leaving it alone (agents/claude/settings.json not applied)."
+      return 0
+    }
+  else
+    merged="$(cat "$DEV_SETUP_ROOT/agents/claude/settings.json")"
+  fi
+  mkdir -p "$(dirname "$file")"
+  # Rewrite in place, keeping the file's mode.
+  printf '%s\n' "$merged" >"$file"
+  info "Merged agents/claude/settings.json into $file"
+}
+
+# Codex's config.toml with our top-level keys: a matching key line in the
+# root table (before the first [table] header) is replaced, a missing one is
+# added at the top. Reads the file twice: first to find the keys it has.
+agents_codex_config_render() {
+  local file ours="$DEV_SETUP_ROOT/agents/codex/config.toml"
+  file="$(agents_codex_config)"
+  if [[ ! -s "$file" ]]; then
+    grep -E '^[A-Za-z0-9_-]+[[:space:]]*=' "$ours"
+    return 0
+  fi
+  awk '
+    function key_of(s) {
+      sub(/^[ \t]*/, "", s)
+      sub(/[ \t]*=.*/, "", s)
+      return s
+    }
+    FNR == 1 { pass++; root = 1 }
+    pass == 1 {
+      if ($0 ~ /^[A-Za-z0-9_-]+[ \t]*=/) {
+        k = key_of($0)
+        if (!(k in line)) order[++n] = k
+        line[k] = $0
+      }
+      next
+    }
+    /^\[/ { root = 0 }
+    pass == 2 {
+      if (root && $0 ~ /^[ \t]*[A-Za-z0-9_-]+[ \t]*=/) seen[key_of($0)] = 1
+      next
+    }
+    FNR == 1 {
+      for (i = 1; i <= n; i++) if (!(order[i] in seen)) print line[order[i]]
+    }
+    root && $0 ~ /^[ \t]*[A-Za-z0-9_-]+[ \t]*=/ && (key_of($0) in line) {
+      print line[key_of($0)]
+      next
+    }
+    { print }
+  ' "$ours" "$file" "$file"
+}
+
+agents_codex_config_current() {
+  local file
+  file="$(agents_codex_config)"
+  [[ -s "$file" ]] && [[ "$(agents_codex_config_render)" == "$(cat "$file")" ]]
+}
+
+agents_codex_config_apply() {
+  local file rendered
+  file="$(agents_codex_config)"
+  if agents_codex_config_current; then
+    info "Codex's settings are current"
+    return 0
+  fi
+  rendered="$(agents_codex_config_render)"
+  mkdir -p "$(dirname "$file")"
+  # Rewrite in place, keeping the file's mode; Codex creates it private.
+  (umask 077 && printf '%s\n' "$rendered" >"$file")
+  info "Merged agents/codex/config.toml into $file"
+}
+
+agents_settings_apply() {
+  agents_claude_settings_apply
+  agents_codex_config_apply
+}
+
+agents_settings_in_sync() {
+  local ok=0
+  if ! agents_claude_settings_current; then
+    info "  $(agents_claude_settings) lacks agents/claude/settings.json" >&2
+    ok=1
+  fi
+  if ! agents_codex_config_current; then
+    info "  $(agents_codex_config) lacks agents/codex/config.toml" >&2
+    ok=1
+  fi
+  return "$ok"
 }
 
 # The changes `leaf agent setup` would make, one per line.
@@ -87,6 +212,8 @@ agents_terminal_browser_apply() {
 
 agents_apply() {
   local leaf
+  agents_settings_apply
+
   if command -v rex >/dev/null 2>&1; then
     agents_run rex skill setup --agent claude --agent codex --session-naming=false
   else
@@ -144,6 +271,7 @@ agents_leaf_rex_current() {
 
 agents_in_sync() {
   local leaf root ok=0
+  agents_settings_in_sync || ok=1
   if root="$(agents_terminal_browser_root)"; then
     if ! MISE_TOOL_INSTALL_PATH="$root" "$DEV_SETUP_ROOT/sandbox/terminal-browser-postinstall" --check; then
       info "  terminal-browser's launcher lacks the sandbox adjustments" >&2

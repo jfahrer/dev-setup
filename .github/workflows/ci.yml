@@ -47,4 +47,4 @@ jobs:
           # ~/.dev-setup.
           DEV_SETUP_DIR: ${{ github.workspace }}
       - name: Run the test suites
-        run: test/run lint dotfiles shell scripts sandbox
+        run: test/run lint dotfiles shell scripts agents sandbox

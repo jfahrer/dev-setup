@@ -1,0 +1,72 @@
+#!/bin/bash
+# The agent settings this repository owns (agents/) merged into Claude Code's
+# and Codex's user configuration, in throwaway homes. The rest of the agents
+# step runs the tools' own setup and is not run here.
+
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+# Run one of the agents.sh functions in a throwaway home.
+agents_in() { # home function
+  in_home "$1" "$TEST_BASH" -c 'source "$1/script/lib/common.sh" && source "$1/script/lib/agents.sh" && "$2"' _ "$ROOT" "$2"
+}
+
+echo "# a home without agent settings"
+home="$(new_home)"
+assert_status "the settings are reported as missing" 1 agents_in "$home" agents_settings_in_sync
+assert_status "Claude Code's settings are written" 0 agents_in "$home" agents_claude_settings_apply
+assert_eq "they hold agents/claude/settings.json" "$(jq -S . "$ROOT/agents/claude/settings.json")" "$(jq -S . "$home/.claude/settings.json")"
+assert_status "Codex's settings are written" 0 agents_in "$home" agents_codex_config_apply
+assert_eq "they hold the keys of agents/codex/config.toml" \
+  "$(grep -E '^[a-z_]+ = ' "$ROOT/agents/codex/config.toml")" "$(cat "$home/.codex/config.toml")"
+assert_eq "Codex's file is private" "600" "$(stat -f %Lp "$home/.codex/config.toml" 2>/dev/null || stat -c %a "$home/.codex/config.toml")"
+
+echo "# settings the agents and other tools wrote"
+home="$(new_home)"
+mkdir -p "$home/.claude" "$home/.codex"
+cat >"$home/.claude/settings.json" <<'EOF'
+{
+  "attribution": { "commit": "custom" },
+  "hooks": { "Stop": [{ "hooks": [{ "command": "workmux set-window-status done", "type": "command" }] }] },
+  "theme": "auto"
+}
+EOF
+cat >"$home/.codex/config.toml" <<'EOF'
+model = "gpt-test"
+approval_policy = "never"
+notify = ["notifier", "turn-ended"]
+
+[projects."/work"]
+trust_level = "trusted"
+
+[features]
+approvals_reviewer = "not the root key"
+hooks = true
+EOF
+assert_status "the merge succeeds" 0 agents_in "$home" agents_settings_apply
+claude="$(cat "$home/.claude/settings.json")"
+assert_eq "Claude Code's hooks are kept" "workmux set-window-status done" "$(jq -r '.hooks.Stop[0].hooks[0].command' <<<"$claude")"
+assert_eq "its other settings are kept" "auto" "$(jq -r .theme <<<"$claude")"
+assert_eq "our attribution replaces the agent's" "false" "$(jq -c .attribution <<<"$claude")"
+codex="$(cat "$home/.codex/config.toml")"
+assert_contains "Codex's matching root key is replaced in place" "$codex" $'model = "gpt-test"\napproval_policy = "on-request"\nnotify'
+assert_contains "a missing root key is added at the top" "$codex" $'approvals_reviewer = "auto_review"\nmodel = "gpt-test"'
+assert_contains "a key of the same name in a table is left alone" "$codex" $'[features]\napprovals_reviewer = "not the root key"'
+assert_contains "tables are kept" "$codex" $'[projects."/work"]\ntrust_level = "trusted"'
+assert_status "the settings are then in sync" 0 agents_in "$home" agents_settings_in_sync
+before="$(cat "$home/.claude/settings.json" "$home/.codex/config.toml")"
+assert_status "a second merge succeeds" 0 agents_in "$home" agents_claude_settings_apply
+assert_contains "it reports Claude Code's settings as current" "$(last_output)" "Claude Code's settings are current"
+assert_status "a second Codex merge succeeds" 0 agents_in "$home" agents_codex_config_apply
+assert_contains "it reports Codex's settings as current" "$(last_output)" "Codex's settings are current"
+assert_eq "and changes nothing" "$before" "$(cat "$home/.claude/settings.json" "$home/.codex/config.toml")"
+
+echo "# a broken Claude Code settings file"
+home="$(new_home)"
+mkdir -p "$home/.claude"
+printf '{ "theme": \n' >"$home/.claude/settings.json"
+assert_status "the merge warns without failing" 0 agents_in "$home" agents_claude_settings_apply
+assert_contains "it names the file" "$(last_output)" "is not valid JSON; leaving it alone"
+assert_eq "the file is left alone" '{ "theme": ' "$(cat "$home/.claude/settings.json")"
+
+finish
