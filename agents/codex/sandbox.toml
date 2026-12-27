@@ -1,6 +1,7 @@
 # Codex system configuration for sandboxes: /etc/codex/config.toml links here
 # (sandbox/bootstrap). Codex reads it below the user's ~/.codex/config.toml,
-# which Codex edits, and never writes it.
+# which Codex edits and which gets config.toml next to this file on every
+# machine; Codex never writes this one.
 
 # The ChatGPT sign-in that sbx injects (`sbx secret set openai --oauth`, the
 # OpenAI credential in kit.yaml), as Docker's Codex kit sets it up: Codex

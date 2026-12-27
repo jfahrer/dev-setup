@@ -40,20 +40,21 @@ if ! command -v socat >/dev/null; then
   as_root apt-get install -y -qq --no-install-recommends socat
 fi
 
-# Codex's system configuration (sandbox/codex.toml): no shared background
-# server, no self-updates. A link, so script/update carries later changes.
+# Codex's system configuration (agents/codex/sandbox.toml): no shared
+# background server, no self-updates. A link, so script/update carries later
+# changes.
 codex_system_config=/etc/codex/config.toml
-if [[ "$(readlink "$codex_system_config" 2>/dev/null)" != "$DEV_SETUP_ROOT/sandbox/codex.toml" ]]; then
+if [[ "$(readlink "$codex_system_config" 2>/dev/null)" != "$DEV_SETUP_ROOT/agents/codex/sandbox.toml" ]]; then
   if [[ -e "$codex_system_config" && ! -L "$codex_system_config" ]]; then
-    warn "$codex_system_config exists and is not a link; leaving it alone (see sandbox/codex.toml)."
+    warn "$codex_system_config exists and is not a link; leaving it alone (see agents/codex/sandbox.toml)."
   else
-    progress "Linking $codex_system_config to sandbox/codex.toml"
+    progress "Linking $codex_system_config to agents/codex/sandbox.toml"
     as_root mkdir -p /etc/codex
-    as_root ln -sfn "$DEV_SETUP_ROOT/sandbox/codex.toml" "$codex_system_config"
+    as_root ln -sfn "$DEV_SETUP_ROOT/agents/codex/sandbox.toml" "$codex_system_config"
   fi
 fi
 
-# Codex signs in through the sbx proxy (sandbox/codex.toml); its auth file
+# Codex signs in through the sbx proxy (agents/codex/sandbox.toml); its auth file
 # only holds a placeholder. ~/.codex is a kit volume, so this survives
 # recreation.
 if [[ ! -e "$HOME/.codex/auth.json" ]]; then

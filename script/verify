@@ -66,6 +66,11 @@ check "every locked tool installed" mise_in_sync
 
 progress "Agents"
 check "agent settings and the Rex, Leaf and Workmux integrations" agents_in_sync
+# Sandboxes link Codex's system configuration into this checkout
+# (sandbox/bootstrap); a moved or removed file leaves the link dangling.
+if [[ -L /etc/codex/config.toml ]]; then
+  check "Codex's system configuration (/etc/codex/config.toml) resolves" test -e /etc/codex/config.toml
+fi
 
 progress "Shell"
 check "login shell starts without errors" shell_starts_cleanly

@@ -249,8 +249,8 @@ end
 
 -- Codex reports nothing before its first chat is saved, or when its own sandbox
 -- could write its executable, as with danger-full-access in sandboxes
--- (sandbox/codex.toml). opencode 2.5 never reports. Rex then detects a plain
--- `codex` or `opencode` in the foreground and resumes the latest chat in its
+-- (agents/codex/sandbox.toml). opencode 2.5 never reports. Rex then detects a
+-- plain `codex` or `opencode` in the foreground and resumes the latest chat in its
 -- directory (opencode: in its project). Two in one directory come back as the
 -- same chat; one started with flags doesn't come back.
 rex.set("resume.trust.codex-last", { command = { "codex" }, detect = true, run = { "codex", "resume", "--last" } })

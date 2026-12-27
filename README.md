@@ -112,7 +112,7 @@ repositories under `~/workspace`.
 
 | Change | Reaches a sandbox with | Running agents and sessions |
 | --- | --- | --- |
-| Dotfiles, Neovim, Rex and agent configuration, `sandbox/codex.toml` | `script/sandbox update` | Keep running; new shells and programs see the change |
+| Dotfiles, Neovim, Rex and agent configuration, `agents/codex/sandbox.toml` | `script/sandbox update` | Keep running; new shells and programs see the change |
 | mise tools (`mise.lock`), apt packages | `script/sandbox update` | Keep running on their old version until restarted |
 | A new mise or Rex release | `script/sandbox update` | The Rex server keeps its old version until the sandbox restarts; update and verify warn |
 | `sandbox/startup` | `script/sandbox update`, then a restart | Startup runs again at the next start |
@@ -160,7 +160,7 @@ sbx secret set github --command 'gh auth token'   # GitHub (see TODO.md)
 sbx secret set openai --oauth                      # Codex (ChatGPT sign-in)
 ```
 
-Codex uses the ChatGPT sign-in through the proxy (`sandbox/codex.toml`).
+Codex uses the ChatGPT sign-in through the proxy (`agents/codex/sandbox.toml`).
 Claude Code signs in inside the sandbox (`/login`); sbx catches the tokens
 and leaves placeholders. No SSH keys or agent are forwarded.
 
@@ -267,8 +267,8 @@ line) and Codex's Auto-review (`approval_policy = "on-request"`,
 `approvals_reviewer = "auto_review"`). A setting changed in the agent goes
 back to this repository's value at the next reconcile; remove a key here to
 manage it by hand. `script/verify` reports a file that lacks them. In
-sandboxes Codex also reads its system configuration (`sandbox/codex.toml`),
-below these settings.
+sandboxes Codex also reads its system configuration
+(`agents/codex/sandbox.toml`), below these settings.
 
 ## Everyday changes
 

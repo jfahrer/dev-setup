@@ -19,7 +19,7 @@
         and rex_reload_config (script/lib/mise.sh).
   - [ ] opencode: its Rust client (opencode-native) reports the pane's own
         session; once it ships, use it and drop resume.trust.opencode-last.
-  - [ ] Codex: never reports with danger-full-access (sandbox/codex.toml),
+  - [ ] Codex: never reports with danger-full-access (agents/codex/sandbox.toml),
         on purpose: the agent could replace the program Rex restarts. Ask
         OpenAI for an option to report anyway inside an outer sandbox.
         Rejected for now: Codex permission profiles (a test profile in coco

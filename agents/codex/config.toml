@@ -2,7 +2,8 @@
 # `script/reconcile agents` (script/lib/agents.sh). Only bare top-level
 # `key = value` lines, each on one line: the merge replaces the matching line
 # in the root of the user's file, or adds it at the top, and leaves every
-# other line alone. Tables ([section]) are not supported here.
+# other line alone. Tables ([section]) are not supported here. Sandboxes also
+# read sandbox.toml, Codex's system configuration, below these settings.
 
 # Auto-review: Codex asks for approval as usual (on-request), and a reviewer
 # agent answers eligible requests instead of you.
