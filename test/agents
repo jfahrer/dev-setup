@@ -1,28 +1,43 @@
 #!/bin/bash
 # The agent settings this repository owns (agents/) merged into Claude Code's
-# and Codex's user configuration, in throwaway homes. The rest of the agents
+# (jq) and Codex's (yq) user configuration, in throwaway homes. The rest of the agents
 # step runs the tools' own setup and is not run here.
 
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# Run one of the agents.sh functions in a throwaway home.
+# Run one of the agents.sh functions in a throwaway home, from this checkout
+# or from a copy given as AGENTS_ROOT.
 agents_in() { # home function
-  in_home "$1" "$TEST_BASH" -c 'source "$1/script/lib/common.sh" && source "$1/script/lib/agents.sh" && "$2"' _ "$ROOT" "$2"
+  in_home "$1" "$TEST_BASH" -c 'source "$1/script/lib/common.sh" && source "$1/script/lib/agents.sh" && "$2"' \
+    _ "${AGENTS_ROOT:-$ROOT}" "$2"
 }
 
+# A throwaway home with the mise configuration a reconciled one links, so the
+# shims run the locked jq and yq.
+agents_home() {
+  local home
+  home="$(new_home)"
+  mkdir -p "$home/.config"
+  ln -s "$ROOT/dotfiles/config/mise" "$home/.config/mise"
+  printf '%s\n' "$home"
+}
+
+# Codex's config.toml in the current throwaway home, as JSON.
+codex_json() { yq -p toml -o json -I0 "$@" "$home/.codex/config.toml"; }
+
 echo "# a home without agent settings"
-home="$(new_home)"
+home="$(agents_home)"
 assert_status "the settings are reported as missing" 1 agents_in "$home" agents_settings_in_sync
 assert_status "Claude Code's settings are written" 0 agents_in "$home" agents_claude_settings_apply
 assert_eq "they hold agents/claude/settings.json" "$(jq -S . "$ROOT/agents/claude/settings.json")" "$(jq -S . "$home/.claude/settings.json")"
 assert_status "Codex's settings are written" 0 agents_in "$home" agents_codex_config_apply
-assert_eq "they hold the keys of agents/codex/config.toml" \
-  "$(grep -E '^[a-z_]+ = ' "$ROOT/agents/codex/config.toml")" "$(cat "$home/.codex/config.toml")"
+assert_eq "they hold agents/codex/config.toml" \
+  "$(yq -p toml -o json -I0 . "$ROOT/agents/codex/config.toml")" "$(codex_json .)"
 assert_eq "Codex's file is private" "600" "$(stat -f %Lp "$home/.codex/config.toml" 2>/dev/null || stat -c %a "$home/.codex/config.toml")"
 
 echo "# settings the agents and other tools wrote"
-home="$(new_home)"
+home="$(agents_home)"
 mkdir -p "$home/.claude" "$home/.codex"
 cat >"$home/.claude/settings.json" <<'EOF'
 {
@@ -32,12 +47,16 @@ cat >"$home/.claude/settings.json" <<'EOF'
 }
 EOF
 cat >"$home/.codex/config.toml" <<'EOF'
+# written by hand
 model = "gpt-test"
 approval_policy = "never"
 notify = ["notifier", "turn-ended"]
 
 [projects."/work"]
 trust_level = "trusted"
+
+[hooks.state."/home/hooks.json:stop:0:0"]
+trusted_hash = "sha256:abc"
 
 [features]
 approvals_reviewer = "not the root key"
@@ -48,11 +67,13 @@ claude="$(cat "$home/.claude/settings.json")"
 assert_eq "Claude Code's hooks are kept" "workmux set-window-status done" "$(jq -r '.hooks.Stop[0].hooks[0].command' <<<"$claude")"
 assert_eq "its other settings are kept" "auto" "$(jq -r .theme <<<"$claude")"
 assert_eq "our attribution replaces the agent's" "false" "$(jq -c .attribution <<<"$claude")"
-codex="$(cat "$home/.codex/config.toml")"
-assert_contains "Codex's matching root key is replaced in place" "$codex" $'model = "gpt-test"\napproval_policy = "on-request"\nnotify'
-assert_contains "a missing root key is added at the top" "$codex" $'approvals_reviewer = "auto_review"\nmodel = "gpt-test"'
-assert_contains "a key of the same name in a table is left alone" "$codex" $'[features]\napprovals_reviewer = "not the root key"'
-assert_contains "tables are kept" "$codex" $'[projects."/work"]\ntrust_level = "trusted"'
+assert_eq "Codex's root key is replaced" '"on-request"' "$(codex_json .approval_policy)"
+assert_eq "a missing one is added" '"auto_review"' "$(codex_json .approvals_reviewer)"
+assert_eq "a key of the same name in a table is left alone" '"not the root key"' "$(codex_json .features.approvals_reviewer)"
+assert_eq "Codex's other settings are kept" \
+  '{"model":"gpt-test","notify":["notifier","turn-ended"],"trust":"trusted","hash":"sha256:abc","hooks":true}' \
+  "$(codex_json '{"model": .model, "notify": .notify, "trust": .projects["/work"].trust_level, "hash": .hooks.state["/home/hooks.json:stop:0:0"].trusted_hash, "hooks": .features.hooks}')"
+assert_contains "comments are kept" "$(cat "$home/.codex/config.toml")" "# written by hand"
 assert_status "the settings are then in sync" 0 agents_in "$home" agents_settings_in_sync
 before="$(cat "$home/.claude/settings.json" "$home/.codex/config.toml")"
 assert_status "a second merge succeeds" 0 agents_in "$home" agents_claude_settings_apply
@@ -61,12 +82,33 @@ assert_status "a second Codex merge succeeds" 0 agents_in "$home" agents_codex_c
 assert_contains "it reports Codex's settings as current" "$(last_output)" "Codex's settings are current"
 assert_eq "and changes nothing" "$before" "$(cat "$home/.claude/settings.json" "$home/.codex/config.toml")"
 
-echo "# a broken Claude Code settings file"
-home="$(new_home)"
+echo "# tables in agents/codex/config.toml"
+AGENTS_ROOT="$TEST_TMP/root"
+mkdir -p "$AGENTS_ROOT"
+cp -R "$ROOT/script" "$ROOT/agents" "$AGENTS_ROOT/"
+printf '# ours\n[features]\ndaemon_updates = false\n[tui]\nstatus_line = ["model"]\n' >"$AGENTS_ROOT/agents/codex/config.toml"
+home="$(agents_home)"
+mkdir -p "$home/.codex"
+printf '# mine\n[features]\nhooks = true\n[tui]\nstatus_line = ["a", "b"]\ntheme = "dark"\n' >"$home/.codex/config.toml"
+assert_status "the merge succeeds" 0 agents_in "$home" agents_codex_config_apply
+assert_eq "a table merges key by key" '{"daemon_updates":false,"hooks":true}' "$(codex_json '.features | sort_keys(.)')"
+assert_eq "an array is replaced" '["model"]' "$(codex_json .tui.status_line)"
+assert_eq "the table's other keys are kept" '"dark"' "$(codex_json .tui.theme)"
+assert_not_contains "our comments stay in the repository" "$(cat "$home/.codex/config.toml")" "# ours"
+assert_contains "the file's own comments are kept" "$(cat "$home/.codex/config.toml")" "# mine"
+unset AGENTS_ROOT
+
+echo "# broken settings files"
+home="$(agents_home)"
 mkdir -p "$home/.claude"
 printf '{ "theme": \n' >"$home/.claude/settings.json"
 assert_status "the merge warns without failing" 0 agents_in "$home" agents_claude_settings_apply
 assert_contains "it names the file" "$(last_output)" "is not valid JSON; leaving it alone"
 assert_eq "the file is left alone" '{ "theme": ' "$(cat "$home/.claude/settings.json")"
+mkdir -p "$home/.codex"
+printf 'model = \n' >"$home/.codex/config.toml"
+assert_status "Codex's merge warns without failing" 0 agents_in "$home" agents_codex_config_apply
+assert_contains "it names the file" "$(last_output)" "could not be read as TOML; leaving it alone"
+assert_eq "Codex's file is left alone" 'model = ' "$(cat "$home/.codex/config.toml")"
 
 finish

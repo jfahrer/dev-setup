@@ -259,8 +259,8 @@ also write, so it can't be a link:
 
 | File | Merged into | How |
 | --- | --- | --- |
-| `agents/claude/settings.json` | `~/.claude/settings.json` | Objects merge key by key; any other value, arrays included, is replaced |
-| `agents/codex/config.toml` | `~/.codex/config.toml` | Bare top-level `key = value` lines only: the matching line is replaced, a missing one added at the top |
+| `agents/claude/settings.json` | `~/.claude/settings.json` | jq: objects merge key by key; any other value, arrays included, is replaced |
+| `agents/codex/config.toml` | `~/.codex/config.toml` | yq parses the TOML and merges it the same way, keeping the file's comments |
 
 They hold Claude Code's `"attribution": false` (no co-author trailer or PR
 line) and Codex's Auto-review (`approval_policy = "on-request"`,
@@ -347,7 +347,7 @@ Night. Configure Codex and opencode independently.
 
 | Source | Responsible for | Defined in |
 | --- | --- | --- |
-| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, shellcheck, difftastic, cloc, Claude Code, Codex, opencode, Leaf, terminal-browser; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
+| mise | Portable CLI tools and coding agents: Neovim, ripgrep, fd, fzf, gh, lazygit, jq, yq, shellcheck, difftastic, cloc, Claude Code, Codex, opencode, Leaf, terminal-browser; Node and Ruby at pinned versions | `dotfiles/config/mise/config.toml`, versions in `mise.lock` |
 | Homebrew | macOS applications and utilities, the shell foundation, Docker/sbx/Rex on the host, mise and rcm | `macos/Brewfile` |
 | apt | Linux foundation: Bash, Git, certificates, libraries, build dependencies | `linux/packages.txt` |
 | Vendor apt repositories | mise and the Rex server on Linux | `linux/bootstrap` |

@@ -25,8 +25,8 @@
 #
 # The step also merges the agent settings this repository owns into the same
 # files: agents/claude/settings.json into ~/.claude/settings.json (objects key
-# by key, anything else replaced) and agents/codex/config.toml into
-# ~/.codex/config.toml (top-level keys). The agents and the tools above write
+# by key, anything else replaced; jq) and agents/codex/config.toml into
+# ~/.codex/config.toml (the same, yq). The agents and the tools above write
 # those files too, so they can't be links. A key set here wins over a change
 # made in the agent at the next reconcile; remove it here to manage it by hand.
 # shellcheck shell=bash
@@ -86,61 +86,53 @@ agents_claude_settings_apply() {
   info "Merged agents/claude/settings.json into $file"
 }
 
-# Codex's config.toml with our top-level keys: a matching key line in the
-# root table (before the first [table] header) is replaced, a missing one is
-# added at the top. Reads the file twice: first to find the keys it has.
-agents_codex_config_render() {
-  local file ours="$DEV_SETUP_ROOT/agents/codex/config.toml"
+# Codex's config.toml merged with ours, as TOML or as JSON with sorted keys
+# (for comparing). yq parses and writes the TOML: tables merge key by key,
+# any other value, arrays included, is replaced, as in Claude Code's JSON.
+# The file's comments and other entries are kept. Ours goes in as JSON, so
+# its comments stay in this repository.
+agents_codex_merge() { # toml|json
+  local file ours
   file="$(agents_codex_config)"
-  if [[ ! -s "$file" ]]; then
-    grep -E '^[A-Za-z0-9_-]+[[:space:]]*=' "$ours"
-    return 0
+  [[ -s "$file" ]] || file=/dev/null
+  ours="$(agents_toml_json "$DEV_SETUP_ROOT/agents/codex/config.toml")" || return 1
+  if [[ "$1" == json ]]; then
+    OURS="$ours" agents_run yq -p toml -o json -I0 '. * (strenv(OURS) | from_json) | sort_keys(..)' "$file"
+  else
+    OURS="$ours" agents_run yq -p toml -o toml '. * (strenv(OURS) | from_json)' "$file"
   fi
-  awk '
-    function key_of(s) {
-      sub(/^[ \t]*/, "", s)
-      sub(/[ \t]*=.*/, "", s)
-      return s
-    }
-    FNR == 1 { pass++; root = 1 }
-    pass == 1 {
-      if ($0 ~ /^[A-Za-z0-9_-]+[ \t]*=/) {
-        k = key_of($0)
-        if (!(k in line)) order[++n] = k
-        line[k] = $0
-      }
-      next
-    }
-    /^\[/ { root = 0 }
-    pass == 2 {
-      if (root && $0 ~ /^[ \t]*[A-Za-z0-9_-]+[ \t]*=/) seen[key_of($0)] = 1
-      next
-    }
-    FNR == 1 {
-      for (i = 1; i <= n; i++) if (!(order[i] in seen)) print line[order[i]]
-    }
-    root && $0 ~ /^[ \t]*[A-Za-z0-9_-]+[ \t]*=/ && (key_of($0) in line) {
-      print line[key_of($0)]
-      next
-    }
-    { print }
-  ' "$ours" "$file" "$file"
+}
+
+# A TOML file's content as JSON with sorted keys.
+agents_toml_json() {
+  agents_run yq -p toml -o json -I0 'sort_keys(..)' "$1"
 }
 
 agents_codex_config_current() {
-  local file
+  local file current merged
   file="$(agents_codex_config)"
-  [[ -s "$file" ]] && [[ "$(agents_codex_config_render)" == "$(cat "$file")" ]]
+  [[ -s "$file" ]] &&
+    current="$(agents_toml_json "$file" 2>/dev/null)" &&
+    merged="$(agents_codex_merge json 2>/dev/null)" &&
+    [[ "$current" == "$merged" ]]
 }
 
 agents_codex_config_apply() {
-  local file rendered
+  local file merged rendered
   file="$(agents_codex_config)"
   if agents_codex_config_current; then
     info "Codex's settings are current"
     return 0
   fi
-  rendered="$(agents_codex_config_render)"
+  if ! merged="$(agents_codex_merge json)" || ! rendered="$(agents_codex_merge toml)"; then
+    warn "$file could not be read as TOML; leaving it alone (agents/codex/config.toml not applied)."
+    return 0
+  fi
+  # The TOML yq writes must read back as the merged settings.
+  if [[ "$(agents_toml_json - <<<"$rendered")" != "$merged" ]]; then
+    warn "yq's TOML for $file does not read back as the merged settings; leaving it alone."
+    return 0
+  fi
   mkdir -p "$(dirname "$file")"
   # Rewrite in place, keeping the file's mode; Codex creates it private.
   (umask 077 && printf '%s\n' "$rendered" >"$file")
