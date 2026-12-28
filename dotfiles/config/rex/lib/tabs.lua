@@ -1,7 +1,7 @@
--- Tab (window) helpers that stay inside the current session, like tmux windows.
--- The app keeps its own selected tab, so after moving the session's active window,
--- ask the client that pressed the key to show that tab too (session.select).
--- Works on the server that holds the session (lib/server.lua), so sandbox sessions too.
+-- tmux's last-window for Rex, which has no such action: go back to the tab you were
+-- in before this one. The app keeps its own selected tab, so ask the client that
+-- pressed the key to show it (session.select). Works on the server that holds the
+-- session (lib/server.lua), so sandbox sessions too.
 local server = require("lib.server")
 local M = {}
 
@@ -38,45 +38,6 @@ local function select_window(ctx, view, target)
 		return
 	end
 	rex.client.queue("session.select", { session_id = view.session_id, window_id = target })
-end
-
-local function show_window(S, ctx, view, target)
-	local _, ferr = S.session.focus_window({ window_id = target })
-	if ferr ~= nil then
-		error(ferr, 0)
-	end
-	select_window(ctx, view, target)
-end
-
--- Next (step 1) or previous (step -1) tab, wrapping like tmux's next-window.
-function M.cycle(ctx, step)
-	local S = server.of(ctx)
-	local view = current_view(S)
-	local ws = view.windows or {}
-	if #ws < 2 then
-		return
-	end
-	local cur = 1
-	for i, w in ipairs(ws) do
-		if w.window_id == view.active_window_id then
-			cur = i
-		end
-	end
-	show_window(S, ctx, view, ws[(cur - 1 + step) % #ws + 1].window_id)
-end
-
--- Tab number index (1-based; negative counts from the end).
-function M.jump(ctx, index)
-	local S = server.of(ctx)
-	local view = current_view(S)
-	local ws = view.windows or {}
-	local i = math.floor(tonumber(index) or 1)
-	if i < 0 then
-		i = #ws + 1 + i
-	end
-	if ws[i] then
-		show_window(S, ctx, view, ws[i].window_id)
-	end
 end
 
 -- tmux's last-window: the tab you were in before this one (focus history).

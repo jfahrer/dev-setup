@@ -8,43 +8,14 @@ local sessions = require("lib.sessions")
 -- Prefix twice sends ctrl+space through to the program.
 rex.bind("ctrl+space>ctrl+space", "pane.send_key", { key = "ctrl+space" })
 
--- Tabs, kept inside the current session like tmux windows (client.tab.next/previous
--- run on into other sessions).
+-- Tabs.
 
--- Next/previous tab, wrapping around.
-rex.action({
-	name = "tab_next_in_session",
-	title = "Next Tab in Session",
-	run = function(ctx, args)
-		tabs.cycle(ctx, 1)
-	end,
-})
-rex.action({
-	name = "tab_previous_in_session",
-	title = "Previous Tab in Session",
-	run = function(ctx, args)
-		tabs.cycle(ctx, -1)
-	end,
-})
-rex.bind("ctrl+space>j", "tab_next_in_session")
-rex.bind("ctrl+space>ctrl+j", "tab_next_in_session")
-rex.bind("ctrl+space>k", "tab_previous_in_session")
-rex.bind("ctrl+space>ctrl+k", "tab_previous_in_session")
+-- ctrl+cmd+j / ctrl+cmd+k: Rex's own next/previous tab, which run on into the
+-- neighbouring sessions.
+rex.bind("ctrl+cmd+j", "client.tab.next")
+rex.bind("ctrl+cmd+k", "client.tab.previous")
 
--- tmux's prefix 1..9 (base-index 1): go to that tab of the current session.
-rex.action({
-	name = "tab_goto_in_session",
-	title = "Go to Tab in Session",
-	args = { index = "number" },
-	run = function(ctx, args)
-		tabs.jump(ctx, args.index)
-	end,
-})
-for i = 1, 9 do
-	rex.bind("ctrl+space>" .. i, "tab_goto_in_session", { index = i })
-end
-
--- prefix l / C-l: tmux's last-window, toggling between this tab and the previous one.
+-- ctrl+cmd+l: tmux's last-window, toggling between this tab and the previous one.
 rex.action({
 	name = "tab_last_in_session",
 	title = "Last Tab in Session",
@@ -52,8 +23,7 @@ rex.action({
 		tabs.last(ctx)
 	end,
 })
-rex.bind("ctrl+space>l", "tab_last_in_session")
-rex.bind("ctrl+space>ctrl+l", "tab_last_in_session")
+rex.bind("ctrl+cmd+l", "tab_last_in_session")
 
 -- Panes.
 --
